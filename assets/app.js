@@ -101,7 +101,68 @@ $('#btn-continuar').addEventListener('click', () => { clearInterval(timerConta);
 function fecharModais() { clearInterval(timerConta); $$('.modal').forEach((m) => { m.hidden = true; }); }
 
 // ── 1. início ───────────────────────────────────────────────────────────────
-$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => { S.idioma = b.dataset.idioma; ir('busca'); }));
+$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => { S.idioma = b.dataset.idioma; pintarIdioma(); traduzir(); }));
+const pintarIdioma = () => $$('.btn-idioma').forEach((b) => b.classList.toggle('ativo', b.dataset.idioma === S.idioma));
+$('#btn-sem-qr').addEventListener('click', () => ir('busca'));
+
+// câmera: lê o QR code gerado no celular (tudo processado aqui; nenhuma imagem sai do totem)
+let stream, timerScan, ultimoRuim = { token: '', ate: 0 };
+const tela = document.createElement('canvas');
+const ctx = tela.getContext('2d', { willReadFrequently: true });
+function avisoCamera(msg, seg = 0) {
+  const el = $('#camera-msg');
+  el.textContent = msg; el.hidden = !msg;
+  if (seg) setTimeout(() => { if (el.textContent === msg) el.hidden = true; }, seg * 1000);
+}
+async function ligarCamera() {
+  if (stream?.active) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $('#video').srcObject = stream;
+    await $('#video').play().catch(() => {});
+    avisoCamera('');
+    return true;
+  } catch (e) {
+    console.warn('câmera', e);
+    avisoCamera(t('cameraOff'));
+    return false;
+  }
+}
+function lerQr() {
+  clearTimeout(timerScan);
+  if (telaAtual !== 'inicio') return;
+  const v = $('#video');
+  if (v.readyState >= 2 && v.videoWidth && window.jsQR) {
+    const w = 640, h = Math.round((v.videoHeight * w) / v.videoWidth);
+    tela.width = w; tela.height = h;
+    ctx.drawImage(v, 0, 0, w, h);
+    const codigo = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+    const txt = codigo?.data?.trim();
+    if (txt && !(txt === ultimoRuim.token && Date.now() < ultimoRuim.ate)) {
+      if (/^VR1\./.test(txt)) return qrLido(txt);
+      ultimoRuim = { token: txt, ate: Date.now() + 5000 };
+      avisoCamera(t('qrInvalido'), 5);
+    }
+  }
+  timerScan = setTimeout(lerQr, 180);
+}
+async function qrLido(token) {
+  $('#processando-msg').textContent = t('lendoQr');
+  ir('processando');
+  try {
+    const r = await api('totem-qr', { token });
+    abrirReserva(r, { viaQr: true });
+  } catch (e) {
+    ultimoRuim = { token, ate: Date.now() + 6000 };
+    ir('inicio');
+    avisoCamera(e.codigo === 'DATA' ? t('qrOutroDia') : e.status === 400 || e.status === 401 || e.status === 404 ? t('qrInvalido') : t('erroDica'), 6);
+  }
+}
+aoEntrar.inicio = () => { pintarIdioma(); ligarCamera().then((ok) => ok && lerQr()); };
+aoSair.inicio = () => clearTimeout(timerScan);
+$$('#demo-qr button').forEach((b) => b.addEventListener('click', async () => {
+  try { const d = await api('demo-qr', { orderNumber: b.dataset.order }); qrLido(d.token); } catch (e) { erro(e); }
+}));
 // cantinho escondido (segurar 3 s) → configuração, com PIN
 let toqueCanto;
 $('#canto-config').addEventListener('pointerdown', () => { toqueCanto = setTimeout(() => pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')), 3000); });
@@ -183,13 +244,15 @@ aoEntrar.resultados = () => {
 };
 
 // ── 4. passageiros ──────────────────────────────────────────────────────────
-function abrirReserva(r) {
+function abrirReserva(r, { viaQr = false } = {}) {
   S.reserva = r;
   S.pax = r.passageiros.map((p) => ({
     ...p,
     nome: `${p.primeiroNome} ${p.sobrenome}`.trim(),
-    sessaoForm: null, formOk: false, peso: null, manual: false,
+    formCelular: Boolean(p.formOk), // formulário já enviado pelo celular: só falta pesar
+    sessaoForm: null, formOk: Boolean(p.formOk), peso: null, manual: false,
   }));
+  if (viaQr && S.pax.some((p) => !p.feito && p.formCelular)) return proximoOuConcluir();
   ir('passageiros');
 }
 
@@ -218,7 +281,9 @@ aoEntrar.passageiros = () => {
 
 function comecarPax(p) {
   S.atual = p;
-  p.formOk = false; p.peso = null; p.manual = false;
+  p.peso = null; p.manual = false;
+  if (p.formCelular) return ir('pesagem');
+  p.formOk = false;
   ir('formulario');
 }
 
@@ -302,7 +367,7 @@ function iniciarBalanca() {
   balanca.addEventListener('leitura', (e) => aoLer(e.detail));
   balanca.addEventListener('bruta', (e) => {
     if (telaAtual !== 'config') return;
-    const vis = e.detail.replace(/[ -]/g, (c) => `<${c.charCodeAt(0).toString(16).padStart(2, '0')}>`);
+    const vis = e.detail.replace(/[\x00-\x1f]/g, (c) => `<${c.charCodeAt(0).toString(16).padStart(2, '0')}>`);
     $('#leitura-bruta').textContent = `linha recebida: ${vis}`;
   });
   balanca.addEventListener('status', (e) => {
@@ -360,9 +425,12 @@ function registrarPeso(kg, manual) {
   setTimeout(() => { $('#peso-icone').textContent = '⚖️'; if (telaAtual === 'pesagem') proximoOuConcluir(); }, 1500);
 }
 
+// Depois de cada pesagem: chama o próximo passageiro que já fez o formulário pelo celular;
+// quem ainda não fez o formulário aparece na lista de passageiros.
 function proximoOuConcluir() {
-  const proximo = S.pax.find((p) => !p.feito && !paxPronto(p));
-  if (proximo) return ir('passageiros');
+  const doCelular = S.pax.find((p) => !p.feito && p.formCelular && p.peso == null);
+  if (doCelular) { S.atual = doCelular; return ir('pesagem'); }
+  if (S.pax.some((p) => !p.feito && !paxPronto(p))) return ir('passageiros');
   concluir();
 }
 
@@ -495,6 +563,7 @@ async function carregarServidor() {
   try {
     servidor = await api('config');
     $('#faixa-demo').hidden = !servidor.demo;
+    $('#demo-qr').hidden = !servidor.demo;
     if (servidor.exigeChave && !cfg.chave) ir('config');
   } catch (e) { console.warn('config', e); }
 }
@@ -504,5 +573,6 @@ document.addEventListener('contextmenu', (e) => e.preventDefault()); // quiosque
 
 traduzir();
 rede();
+aoEntrar.inicio();
 iniciarBalanca();
 carregarServidor();

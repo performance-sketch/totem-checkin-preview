@@ -114,7 +114,7 @@
       })
     };
   }
-  function procurar(reservas, termo, tipo = "auto") {
+  function procurar(reservas2, termo, tipo = "auto") {
     const t = String(termo || "").trim();
     if (t.length < 3) return [];
     const digitos = t.replace(/\D/g, "");
@@ -136,7 +136,7 @@
       }
       return false;
     };
-    return reservas.filter(casa);
+    return reservas2.filter(casa);
   }
 
   // netlify/functions/_lib/alocacao.mjs
@@ -254,29 +254,99 @@
       this.codigo = codigo;
     }
   };
+  var amanha = (d) => hojeLocal(new Date((/* @__PURE__ */ new Date(`${d}T12:00:00Z`)).getTime() + 864e5));
+  var reservas = (data) => reservasDemo(data).map(normalizarReserva);
+  var preDe = (db, data, o, i) => db[`pre/${data}/${o}-${i}`] || { pax: {} };
+  function token(o, i, data, feitos) {
+    const marca = ("p" + feitos.join("")).padEnd(22, "x").slice(0, 22);
+    return `VR1.${o}.${i}.${data.replace(/-/g, "")}.${marca}`;
+  }
+  function lerToken(t) {
+    const m = /^VR1\.([A-Za-z0-9-]{1,40})\.(\d{1,2})\.(\d{8})\.p([0-9]*)x*$/.exec(String(t || "").trim());
+    if (!m) throw new Erro(400, "C\xF3digo inv\xE1lido", "TOKEN");
+    return { orderNumber: m[1], item: Number(m[2]), data: `${m[3].slice(0, 4)}-${m[3].slice(4, 6)}-${m[3].slice(6)}`, feitos: m[4].split("").map(Number) };
+  }
+  function itemDe(o, i, data) {
+    const r = reservas(data).find((x) => x.orderNumber === o);
+    const it = r?.itens[i];
+    if (!it) throw new Erro(404, "Reserva n\xE3o encontrada");
+    return { r, it };
+  }
+  function montar(r, it, data) {
+    const db = ler();
+    const feito = db[`checkin/${data}/${r.orderNumber}-${it.indice}`];
+    const pre = preDe(db, data, r.orderNumber, it.indice);
+    return {
+      orderNumber: r.orderNumber,
+      item: it.indice,
+      data,
+      produto: it.produto,
+      horario: horaLocal(it.inicio),
+      titular: mascararNome(r.cliente.nome),
+      passageiros: Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => {
+        const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
+        const ja = feito?.pax?.[i];
+        const f = pre.pax[i];
+        return { indice: i, primeiroNome: f?.primeiroNome || p2.primeiroNome || "", sobrenome: f?.sobrenome || p2.sobrenome || "", formOk: Boolean(f), feito: Boolean(ja), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
+      })
+    };
+  }
+  var marcarForms = (data, o, i, indices, extra = {}) => {
+    const db = ler();
+    const k = `pre/${data}/${o}-${i}`;
+    db[k] = db[k] || { pax: {} };
+    for (const x of indices) db[k].pax[x] = { ok: true, ...extra[x] || db[k].pax[x] || {} };
+    gravar(db);
+  };
   var rotas = {
     "GET config": () => ({ demo: true, previa: true, jotform: { ativo: false }, pinDemo: PIN, exigeChave: false }),
     "POST buscar": (c) => {
       const data = hojeLocal();
-      const db = ler();
-      const achadas = procurar(reservasDemo(data).map(normalizarReserva), c.termo, c.tipo || "auto");
       const resultados = [];
-      for (const r of achadas) for (const it of r.itens) {
-        const feito = db[`checkin/${data}/${r.orderNumber}-${it.indice}`];
-        resultados.push({
-          orderNumber: r.orderNumber,
-          item: it.indice,
-          produto: it.produto,
-          horario: horaLocal(it.inicio),
-          titular: mascararNome(r.cliente.nome),
-          passageiros: Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => {
-            const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
-            const ja = feito?.pax?.[i];
-            return { indice: i, primeiroNome: p2.primeiroNome || "", sobrenome: p2.sobrenome || "", feito: Boolean(ja), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
-          })
-        });
+      for (const r of procurar(reservas(data), c.termo, c.tipo || "auto")) for (const it of r.itens) resultados.push(montar(r, it, data));
+      return { resultados, demo: true };
+    },
+    "POST celular-buscar": (c) => {
+      const termo = String(c.termo || "").trim();
+      const sob = normTexto(c.sobrenome).split(" ")[0] || "";
+      if (!/\d/.test(termo) || sob.length < 2) throw new Erro(400, "Informe os dois dados");
+      const hoje = hojeLocal();
+      const resultados = [];
+      for (const data of [hoje, amanha(hoje)]) {
+        for (const r of procurar(reservas(data), termo, "auto").filter((r2) => [r2.cliente.nome, ...r2.itens.flatMap((i) => i.participantes.map((p2) => p2.nome))].some((n) => normTexto(n).split(" ").includes(sob)))) {
+          for (const it of r.itens) {
+            const m = montar(r, it, data);
+            resultados.push({ ...m, acesso: token(r.orderNumber, it.indice, data, m.passageiros.filter((p2) => p2.formOk).map((p2) => p2.indice)) });
+          }
+        }
       }
       return { resultados, demo: true };
+    },
+    "POST celular-estado": (c) => {
+      const t = lerToken(c.acesso);
+      const { r, it } = itemDe(t.orderNumber, t.item, t.data);
+      return montar(r, it, t.data);
+    },
+    "POST celular-form": (c) => {
+      const t = lerToken(c.acesso);
+      const { r, it } = itemDe(t.orderNumber, t.item, t.data);
+      if (!c.aceite) throw new Erro(400, "Aceite o termo");
+      marcarForms(t.data, r.orderNumber, it.indice, [Number(c.indice)], { [c.indice]: { primeiroNome: c.primeiroNome, sobrenome: c.sobrenome } });
+      const m = montar(r, it, t.data);
+      return { enviado: true, reserva: m, acesso: token(r.orderNumber, it.indice, t.data, m.passageiros.filter((p2) => p2.formOk).map((p2) => p2.indice)) };
+    },
+    "POST totem-qr": (c) => {
+      const t = lerToken(c.token);
+      if (t.data !== hojeLocal()) throw new Erro(409, "Este c\xF3digo \xE9 de outro dia", "DATA");
+      const { r, it } = itemDe(t.orderNumber, t.item, t.data);
+      marcarForms(t.data, r.orderNumber, it.indice, t.feitos);
+      return montar(r, it, t.data);
+    },
+    "POST demo-qr": (c) => {
+      const data = hojeLocal();
+      const { it } = itemDe(c.orderNumber, 0, data);
+      const todos = Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => i);
+      return { token: token(c.orderNumber, 0, data, todos) };
     },
     "POST pin": (c) => {
       if (c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
@@ -286,9 +356,7 @@
     "POST checkin": (c) => {
       const data = hojeLocal();
       const db = ler();
-      const r = reservasDemo(data).map(normalizarReserva).find((x2) => x2.orderNumber === c.orderNumber);
-      const it = r?.itens[Number(c.item)];
-      if (!it) throw new Erro(404, "Reserva n\xE3o encontrada");
+      const { r, it } = itemDe(c.orderNumber, Number(c.item), data);
       if (c.passageiros.some((p2) => p2.manual) && c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
       const grupo = { orderNumber: r.orderNumber, pax: c.passageiros.map((p2) => ({ id: `${r.orderNumber}:${it.indice}:${p2.indice}`, nome: p2.nome, peso: Number(p2.peso) })) };
       const kS = `sessao/${data}/${it.productCode}/${it.inicio}`;
@@ -326,7 +394,7 @@
     const fn = rotas[`${metodo} ${m[1]}`];
     const resp = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
     if (!fn) return resp({ erro: "Rota n\xE3o encontrada" }, 404);
-    await new Promise((ok) => setTimeout(ok, 350));
+    await new Promise((ok) => setTimeout(ok, 300));
     try {
       const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
       return resp(fn(init.body ? JSON.parse(init.body) : {}, url, headers));

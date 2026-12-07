@@ -1,6 +1,7 @@
 // Textos do totem em português, inglês e espanhol.
 export const TEXTOS = {
   pt: {
+    mostreQrCamera: 'Fez o check-in pelo celular? Suba na balança e mostre o QR code para a câmera.', passoBalanca: 'Suba na balança', passoQr: 'Mostre o QR code do celular para a câmera', semQr: 'Não tenho QR code — fazer o check-in aqui', cameraOff: 'Câmera indisponível. Use o botão abaixo.', lendoQr: 'QR code lido! Abrindo sua reserva…', qrInvalido: 'Não reconhecemos este QR code. Gere de novo no celular ou faça o check-in aqui.', qrOutroDia: 'Este QR code é de outro dia. Confira a data do seu voo.', agora: 'Agora:',
     bemVindo: 'Bem-vindo à Vertical Rio', faca: 'Faça seu check-in aqui', toque: 'Toque para começar', idioma: 'Escolha o idioma',
     comoBuscar: 'Como quer encontrar sua reserva?', nome: 'Nome completo', passaporte: 'Passaporte', telefone: 'Telefone', reserva: 'Nº da reserva',
     digite_nome: 'Digite seu nome e sobrenome', digite_passaporte: 'Digite o número do passaporte', digite_telefone: 'Digite o telefone com DDD', digite_reserva: 'Digite o número da reserva',
@@ -26,6 +27,7 @@ export const TEXTOS = {
     erro: 'Algo deu errado', erroDica: 'Tente de novo. Se continuar, procure o balcão.', inicio: 'Início', semRede: 'Sem conexão com a internet.',
   },
   en: {
+    mostreQrCamera: 'Checked in on your phone? Step on the scale and show the QR code to the camera.', passoBalanca: 'Step on the scale', passoQr: 'Show the QR code on your phone to the camera', semQr: 'No QR code — check in here', cameraOff: 'Camera unavailable. Use the button below.', lendoQr: 'QR code read! Opening your booking…', qrInvalido: 'We could not recognize this QR code. Create it again on your phone or check in here.', qrOutroDia: 'This QR code is for another day. Please check your flight date.', agora: 'Now:',
     bemVindo: 'Welcome to Vertical Rio', faca: 'Check in here', toque: 'Tap to start', idioma: 'Choose your language',
     comoBuscar: 'How would you like to find your booking?', nome: 'Full name', passaporte: 'Passport', telefone: 'Phone', reserva: 'Booking no.',
     digite_nome: 'Type your first and last name', digite_passaporte: 'Type your passport number', digite_telefone: 'Type your phone number with area code', digite_reserva: 'Type your booking number',
@@ -51,6 +53,7 @@ export const TEXTOS = {
     erro: 'Something went wrong', erroDica: 'Please try again. If it persists, go to the front desk.', inicio: 'Home', semRede: 'No internet connection.',
   },
   es: {
+    mostreQrCamera: '¿Hizo el check-in en el celular? Suba a la balanza y muestre el código QR a la cámara.', passoBalanca: 'Suba a la balanza', passoQr: 'Muestre el código QR del celular a la cámara', semQr: 'No tengo código QR — hacer el check-in aquí', cameraOff: 'Cámara no disponible. Use el botón de abajo.', lendoQr: '¡Código QR leído! Abriendo su reserva…', qrInvalido: 'No reconocemos este código QR. Genérelo de nuevo en el celular o haga el check-in aquí.', qrOutroDia: 'Este código QR es de otro día. Verifique la fecha de su vuelo.', agora: 'Ahora:',
     bemVindo: 'Bienvenido a Vertical Rio', faca: 'Haga su check-in aquí', toque: 'Toque para comenzar', idioma: 'Elija el idioma',
     comoBuscar: '¿Cómo quiere encontrar su reserva?', nome: 'Nombre completo', passaporte: 'Pasaporte', telefone: 'Teléfono', reserva: 'N.º de reserva',
     digite_nome: 'Escriba su nombre y apellido', digite_passaporte: 'Escriba el número de pasaporte', digite_telefone: 'Escriba el teléfono con código de área', digite_reserva: 'Escriba el número de reserva',

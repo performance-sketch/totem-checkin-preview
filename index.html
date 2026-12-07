@@ -1,32 +1,42 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612071627"></script>
+  <script src="assets/api-simulada.js?v=202612071656"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
-  <link rel="stylesheet" href="assets/app.css?v=202612071627">
+  <link rel="stylesheet" href="assets/app.css?v=202612071656">
   <script src="assets/vendor/qrcode.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612071627"></script>
+  <script src="assets/vendor/jsQR.js" defer></script>
+  <script type="module" src="assets/app.js?v=202612071656"></script>
 </head>
 <body>
-  <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · tente "Maria Souza", "John Miller", telefone 21998765432</div>
+  <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · celular: celular.html</div>
   <div id="faixa-rede" hidden></div>
 
   <main id="app">
     <!-- 1. Início -->
     <section class="tela ativa" data-tela="inicio">
       <button class="canto-secreto" id="canto-config" aria-label="Configuração"></button>
-      <div class="inicio-centro">
+      <div class="inicio-topo">
         <div class="marca">VERTICAL<span>RIO</span></div>
+        <div class="idiomas-mini" role="group" aria-label="Idioma">
+          <button class="btn-idioma ativo" data-idioma="pt">PT</button><button class="btn-idioma" data-idioma="en">EN</button><button class="btn-idioma" data-idioma="es">ES</button>
+        </div>
+      </div>
+      <div class="inicio-centro">
         <h1 data-t="bemVindo"></h1>
-        <p class="sub" data-t="faca"></p>
-        <p class="rotulo" data-t="idioma"></p>
-        <div class="idiomas">
-          <button class="btn-idioma" data-idioma="pt"><span class="bandeira">PT</span>Português</button>
-          <button class="btn-idioma" data-idioma="en"><span class="bandeira">EN</span>English</button>
-          <button class="btn-idioma" data-idioma="es"><span class="bandeira">ES</span>Español</button>
+        <p class="sub grande" data-t="mostreQrCamera"></p>
+        <div class="camera">
+          <video id="video" playsinline muted autoplay></video>
+          <div class="mira"></div>
+          <p class="camera-msg" id="camera-msg" hidden></p>
+        </div>
+        <ol class="passos-totem"><li data-t="passoBalanca"></li><li data-t="passoQr"></li></ol>
+        <button class="btn-sec" id="btn-sem-qr" data-t="semQr"></button>
+        <div class="demo-qr" id="demo-qr" hidden><span>Demonstração — simular QR do celular:</span>
+          <button data-order="DEMO101">Maria Souza (2 pax)</button><button data-order="DEMO102">John Miller (3 pax)</button><button data-order="DEMO104">Maria Oliveira (2 pax)</button>
         </div>
       </div>
     </section>
@@ -86,7 +96,7 @@
 
     <!-- 7. Pesagem -->
     <section class="tela" data-tela="pesagem">
-      <header class="topo"><button class="btn-voltar" data-acao="passageiros" data-t="voltar"></button><h2><span data-t="pesagemTitulo"></span> · <span id="peso-pax"></span></h2></header>
+      <header class="topo"><button class="btn-voltar" data-acao="passageiros" data-t="voltar"></button><h2><span data-t="agora"></span> <span id="peso-pax"></span></h2></header>
       <div class="centro">
         <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
         <p class="sub grande" id="peso-msg"></p>
