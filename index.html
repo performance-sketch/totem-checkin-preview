@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <script src="assets/api-simulada.js?v=202612071623"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="robots" content="noindex">
+  <title>Check-in — Vertical Rio</title>
+  <link rel="stylesheet" href="assets/app.css?v=202612071623">
+  <script src="assets/vendor/qrcode.js" defer></script>
+  <script type="module" src="assets/app.js?v=202612071623"></script>
+</head>
+<body>
+  <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · tente "Maria Souza", "John Miller", telefone 21998765432</div>
+  <div id="faixa-rede" hidden></div>
+
+  <main id="app">
+    <!-- 1. Início -->
+    <section class="tela ativa" data-tela="inicio">
+      <button class="canto-secreto" id="canto-config" aria-label="Configuração"></button>
+      <div class="inicio-centro">
+        <div class="marca">VERTICAL<span>RIO</span></div>
+        <h1 data-t="bemVindo"></h1>
+        <p class="sub" data-t="faca"></p>
+        <p class="rotulo" data-t="idioma"></p>
+        <div class="idiomas">
+          <button class="btn-idioma" data-idioma="pt"><span class="bandeira">PT</span>Português</button>
+          <button class="btn-idioma" data-idioma="en"><span class="bandeira">EN</span>English</button>
+          <button class="btn-idioma" data-idioma="es"><span class="bandeira">ES</span>Español</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Busca -->
+    <section class="tela" data-tela="busca">
+      <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><h2 data-t="comoBuscar"></h2></header>
+      <div class="abas" id="abas-busca">
+        <button data-tipo="nome" data-t="nome"></button>
+        <button data-tipo="passaporte" data-t="passaporte"></button>
+        <button data-tipo="telefone" data-t="telefone"></button>
+        <button data-tipo="reserva" data-t="reserva"></button>
+      </div>
+      <p class="dica" id="dica-busca"></p>
+      <div class="campo" id="campo-busca" aria-live="polite"><span id="texto-busca"></span><span class="cursor"></span></div>
+      <div class="teclado" id="teclado"></div>
+      <button class="btn-principal" id="btn-buscar" data-t="buscar" disabled></button>
+    </section>
+
+    <!-- 3. Várias reservas -->
+    <section class="tela" data-tela="resultados">
+      <header class="topo"><button class="btn-voltar" data-acao="busca" data-t="voltar"></button><h2 data-t="escolhaReserva"></h2></header>
+      <div class="lista" id="lista-resultados"></div>
+    </section>
+
+    <!-- 4. Não encontrada -->
+    <section class="tela" data-tela="nada">
+      <div class="centro">
+        <div class="icone grande">🔎</div>
+        <h2 data-t="naoAchou"></h2>
+        <p class="sub" data-t="naoAchouDica"></p>
+        <button class="btn-principal" data-acao="busca" data-t="tentarDeNovo"></button>
+      </div>
+    </section>
+
+    <!-- 5. Passageiros da reserva -->
+    <section class="tela" data-tela="passageiros">
+      <header class="topo"><button class="btn-voltar" data-acao="busca" data-t="voltar"></button><h2 id="titulo-reserva"></h2></header>
+      <p class="dica" data-t="instrPax"></p>
+      <div class="lista" id="lista-pax"></div>
+      <button class="btn-principal" id="btn-concluir" disabled></button>
+    </section>
+
+    <!-- 6. Formulário (Jotform) -->
+    <section class="tela" data-tela="formulario">
+      <header class="topo"><button class="btn-voltar" data-acao="passageiros" data-t="voltar"></button><h2><span data-t="formTitulo"></span> · <span id="form-pax"></span></h2></header>
+      <div class="form-moldura"><iframe id="iframe-form" title="Formulário" allow="camera; microphone" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div class="form-demo" id="form-demo" hidden>
+          <h3 data-t="demoTermo"></h3>
+          <p data-t="demoTexto"></p>
+          <label class="aceite"><input type="checkbox" id="demo-aceite"> <span data-t="demoAceito"></span></label>
+          <button class="btn-principal" id="demo-confirmar" data-t="confirmar" disabled></button>
+        </div>
+      </div>
+      <div class="rodape-form"><span id="form-status" data-t="formAguardando"></span><button class="btn-sec" id="btn-ja-enviei" data-t="jaEnviei"></button></div>
+    </section>
+
+    <!-- 7. Pesagem -->
+    <section class="tela" data-tela="pesagem">
+      <header class="topo"><button class="btn-voltar" data-acao="passageiros" data-t="voltar"></button><h2><span data-t="pesagemTitulo"></span> · <span id="peso-pax"></span></h2></header>
+      <div class="centro">
+        <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
+        <p class="sub grande" id="peso-msg"></p>
+        <p class="aviso" id="peso-aviso" hidden></p>
+        <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button></div>
+      </div>
+      <button class="btn-atendente" id="btn-atendente" data-t="atendente"></button>
+      <div class="simulador" id="simulador" hidden>
+        <span>Simulador:</span>
+        <button data-kg="68.4">68,4 kg</button><button data-kg="92.7">92,7 kg</button><button data-kg="135">135 kg</button><button data-kg="0">descer</button>
+      </div>
+    </section>
+
+    <!-- 8. Finalizando / concluído -->
+    <section class="tela" data-tela="processando">
+      <div class="centro"><div class="giro"></div><p class="sub grande" id="processando-msg"></p></div>
+    </section>
+
+    <section class="tela" data-tela="concluido">
+      <div class="centro">
+        <div class="icone grande ok">✓</div>
+        <h1 data-t="pronto"></h1>
+        <p class="sub" id="conc-voo"></p>
+        <div class="lista estreita" id="conc-pax"></div>
+        <div class="qr" id="conc-qr"></div>
+        <p class="sub" data-t="mostreQr"></p>
+        <p class="dica" data-t="aguardeChamada"></p>
+        <div class="acoes"><button class="btn-sec" id="btn-imprimir" data-t="imprimir"></button><button class="btn-principal" data-acao="inicio" data-t="fim"></button></div>
+      </div>
+    </section>
+
+    <section class="tela" data-tela="erro">
+      <div class="centro">
+        <div class="icone grande">⚠️</div>
+        <h2 data-t="erro"></h2>
+        <p class="sub" id="erro-msg" data-t="erroDica"></p>
+        <button class="btn-principal" data-acao="inicio" data-t="inicio"></button>
+      </div>
+    </section>
+
+    <!-- Configuração do aparelho (só atendente) -->
+    <section class="tela" data-tela="config">
+      <header class="topo"><button class="btn-voltar" data-acao="inicio">Sair</button><h2>Configuração do totem</h2></header>
+      <form class="config" id="form-config" autocomplete="off">
+        <fieldset><legend>Acesso</legend>
+          <label>Chave do totem (TOTEM_CHAVE do Netlify)<input name="chave" type="password" inputmode="text"></label>
+        </fieldset>
+        <fieldset><legend>Balança</legend>
+          <label>Modo
+            <select name="modo">
+              <option value="serial">USB / serial (Web Serial)</option>
+              <option value="ponte">Ponte local (WebSocket)</option>
+              <option value="simulador">Simulador (teste)</option>
+              <option value="nenhuma">Sem balança (só atendente)</option>
+            </select>
+          </label>
+          <div class="linha">
+            <label>Baud<select name="baud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>115200</option></select></label>
+            <label>Bits<select name="dataBits"><option>7</option><option selected>8</option></select></label>
+            <label>Paridade<select name="parity"><option value="none">nenhuma</option><option value="even">par</option><option value="odd">ímpar</option></select></label>
+            <label>Stop<select name="stopBits"><option selected>1</option><option>2</option></select></label>
+          </div>
+          <div class="linha">
+            <label>Comando de pedido (opcional)<input name="comando" placeholder="ex.: P\r\n ou \x05"></label>
+            <label>Intervalo (ms)<input name="intervaloMs" type="number" min="100" step="100"></label>
+          </div>
+          <div class="linha">
+            <label>Unidade<select name="unidade"><option value="auto">automática</option><option value="kg">kg</option><option value="g">g</option><option value="lb">lb</option></select></label>
+            <label>Divisor<input name="divisor" type="number" min="1" step="1"></label>
+            <label>Endereço da ponte<input name="ponteUrl"></label>
+          </div>
+          <div class="linha">
+            <button type="button" class="btn-sec" id="btn-porta">Escolher porta USB…</button>
+            <button type="button" class="btn-sec" id="btn-testar">Testar leitura</button>
+          </div>
+          <pre class="leitura-teste" id="leitura-teste">—</pre>
+        </fieldset>
+        <fieldset><legend>Totem</legend>
+          <div class="linha">
+            <label>Inatividade (s)<input name="inatividadeSeg" type="number" min="20" max="300"></label>
+            <label>Inatividade no formulário (s)<input name="inatividadeFormSeg" type="number" min="60" max="900"></label>
+            <label>Tempo até chamar atendente na pesagem (s)<input name="pesagemLimiteSeg" type="number" min="10" max="120"></label>
+          </div>
+          <label class="aceite"><input type="checkbox" name="imprimir"> Imprimir comprovante automaticamente (abrir o Chrome com <code>--kiosk-printing</code>)</label>
+          <label class="aceite"><input type="checkbox" name="mostrarPeso"> Mostrar o peso na tela durante a pesagem</label>
+        </fieldset>
+        <div class="linha"><button class="btn-principal" type="submit">Salvar</button><a class="btn-sec" href="painel.html" target="_blank">Painel da operação</a></div>
+        <p class="dica" id="config-msg"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- Janelas -->
+  <div class="modal" id="modal-inatividade" hidden>
+    <div class="caixa"><h2 data-t="aindaAi"></h2><p class="sub" id="inat-msg"></p><button class="btn-principal" id="btn-continuar" data-t="continuar"></button></div>
+  </div>
+  <div class="modal" id="modal-confirmar" hidden>
+    <div class="caixa"><p class="sub grande" id="confirmar-msg"></p><div class="acoes"><button class="btn-sec" id="confirmar-nao" data-t="nao"></button><button class="btn-principal" id="confirmar-sim" data-t="sim"></button></div></div>
+  </div>
+  <div class="modal" id="modal-pin" hidden>
+    <div class="caixa">
+      <h2 id="pin-titulo"></h2>
+      <div class="campo pequeno" id="pin-campo"></div>
+      <div class="teclado numerico" id="pin-teclado"></div>
+      <p class="aviso" id="pin-erro" hidden></p>
+      <div class="acoes"><button class="btn-sec" id="pin-cancelar" data-t="cancelar"></button><button class="btn-principal" id="pin-ok">OK</button></div>
+    </div>
+  </div>
+
+  <!-- Comprovante impresso (só aparece na impressão) -->
+  <div id="recibo" aria-hidden="true"></div>
+</body>
+</html>

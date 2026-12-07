@@ -1,0 +1,337 @@
+(() => {
+  // <define:process.env>
+  var define_process_env_default = {};
+
+  // netlify/functions/_lib/util.mjs
+  var env = (k, padrao = "") => (define_process_env_default[k] ?? "").trim() || padrao;
+  function normTexto(s) {
+    return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function mascararNome(nome) {
+    const p2 = String(nome ?? "").trim().split(/\s+/).filter(Boolean);
+    if (p2.length <= 1) return p2[0] || "";
+    return `${p2[0]} ${p2[p2.length - 1][0].toUpperCase()}.`;
+  }
+  var FUSO = () => env("FUSO_OPERACAO", "-03:00");
+  var ZONA = () => env("ZONA_OPERACAO", "America/Sao_Paulo");
+  function hojeLocal(agora = /* @__PURE__ */ new Date()) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA() }).format(agora);
+  }
+  function horaLocal(iso) {
+    if (!iso) return "";
+    return new Intl.DateTimeFormat("pt-BR", { timeZone: ZONA(), hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  }
+
+  // netlify/functions/_lib/demo.mjs
+  var p = (first, last, doc = "", fone = "") => ({
+    fields: [
+      { label: "First Name", value: first },
+      { label: "Last Name", value: last },
+      ...doc ? [{ label: "Passport", value: doc }] : [],
+      ...fone ? [{ label: "Mobile", value: fone }] : []
+    ]
+  });
+  function reservasDemo(dataLocal) {
+    const as = (hhmm) => (/* @__PURE__ */ new Date(`${dataLocal}T${hhmm}:00${FUSO()}`)).toISOString();
+    const item = (produto, codigo, hhmm, pax, participants) => ({
+      productName: produto,
+      productCode: codigo,
+      startTime: as(hhmm),
+      startTimeLocal: `${dataLocal} ${hhmm}:00`,
+      quantities: [{ optionLabel: "Adulto", value: pax }],
+      totalQuantity: pax,
+      participants
+    });
+    return [
+      {
+        orderNumber: "DEMO101",
+        status: "CONFIRMED",
+        customer: { firstName: "Maria", lastName: "Souza", mobile: "+55 21 99876-5432", email: "maria@example.com", countryCode: "BR" },
+        items: [item("Voo Cristo Redentor 12 min", "PCRISTO", "10:00", 2, [p("Maria", "Souza", "FZ123456"), p("Jo\xE3o", "Souza", "FZ654321")])]
+      },
+      {
+        orderNumber: "DEMO102",
+        status: "CONFIRMED",
+        customer: { firstName: "John", lastName: "Miller", phone: "+1 415 555 0134", email: "john@example.com", countryCode: "US" },
+        items: [item("Doors Off 30 min (voo sem portas)", "PDOORS", "11:00", 3, [p("John", "Miller", "X1234567"), p("Emma", "Miller", "X7654321"), p("Liam", "Miller", "")])]
+      },
+      {
+        orderNumber: "DEMO103",
+        status: "CONFIRMED",
+        customer: { firstName: "Luc\xEDa", lastName: "Garc\xEDa", mobile: "+54 9 11 5555-0199", countryCode: "AR" },
+        items: [item("Voo Cristo Redentor 12 min", "PCRISTO", "10:00", 1, [])]
+      },
+      {
+        orderNumber: "DEMO104",
+        status: "CONFIRMED",
+        customer: { firstName: "Maria", lastName: "Oliveira", mobile: "+55 21 98888-1111", countryCode: "BR" },
+        items: [item("Voo Rio Completo 30 min", "PRIO30", "14:30", 2, [p("Maria", "Oliveira", "BR998877"), p("Pedro", "Oliveira", "BR112233")])]
+      }
+    ];
+  }
+
+  // netlify/functions/_lib/rezdy.mjs
+  var campo = (fields, re) => (fields || []).find((f) => re.test(f?.label || ""))?.value?.trim() || "";
+  function normalizarReserva(b) {
+    const c = b.customer || {};
+    const nomeCliente = (c.name || `${c.firstName || ""} ${c.lastName || ""}`).trim();
+    const reDoc = new RegExp(env("REZDY_CAMPO_PASSAPORTE", "passport|passaporte|pasaporte|documento|document|rg|cpf"), "i");
+    return {
+      orderNumber: b.orderNumber,
+      status: b.status,
+      cliente: {
+        nome: nomeCliente,
+        primeiroNome: c.firstName || nomeCliente.split(" ")[0] || "",
+        sobrenome: c.lastName || nomeCliente.split(" ").slice(1).join(" "),
+        email: c.email || "",
+        telefone: c.mobile || c.phone || "",
+        pais: c.countryCode || "",
+        idioma: c.preferredLanguage || ""
+      },
+      documentosReserva: (b.fields || []).filter((f) => reDoc.test(f?.label || "")).map((f) => f.value).filter(Boolean),
+      itens: (b.items || []).map((it, indice) => {
+        const pax = (it.quantities || []).reduce((s, q) => s + Number(q.value || 0), 0) || Number(it.totalQuantity || 0) || 1;
+        const participantes = (it.participants || []).map((p2) => {
+          const primeiro = campo(p2.fields, /^first ?name$|^nome$|primeiro/i);
+          const ultimo = campo(p2.fields, /^last ?name$|sobrenome|apellido/i);
+          return {
+            nome: `${primeiro} ${ultimo}`.trim(),
+            primeiroNome: primeiro,
+            sobrenome: ultimo,
+            documento: campo(p2.fields, reDoc),
+            telefone: campo(p2.fields, /phone|mobile|telefone|celular|whats/i)
+          };
+        });
+        return {
+          indice,
+          produto: it.productName || "",
+          productCode: it.productCode || "",
+          inicio: it.startTime || "",
+          inicioLocal: it.startTimeLocal || "",
+          pax,
+          participantes
+        };
+      })
+    };
+  }
+  function procurar(reservas, termo, tipo = "auto") {
+    const t = String(termo || "").trim();
+    if (t.length < 3) return [];
+    const digitos = t.replace(/\D/g, "");
+    const doc = t.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const palavras = normTexto(t).split(" ").filter((p2) => p2.length >= 2);
+    const fim = (s, n) => String(s || "").replace(/\D/g, "").slice(-n);
+    const casa = (r) => {
+      const docs = [...r.documentosReserva, ...r.itens.flatMap((i) => i.participantes.map((p2) => p2.documento))].map((d) => String(d).toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean);
+      const fones = [r.cliente.telefone, ...r.itens.flatMap((i) => i.participantes.map((p2) => p2.telefone))].filter(Boolean);
+      const nomes = [r.cliente.nome, ...r.itens.flatMap((i) => i.participantes.map((p2) => p2.nome))].map(normTexto).filter(Boolean);
+      if ((tipo === "auto" || tipo === "reserva") && doc.length >= 4 && String(r.orderNumber).toUpperCase() === doc) return true;
+      if ((tipo === "auto" || tipo === "telefone") && digitos.length >= 8 && digitos.length === t.replace(/[\s()+.-]/g, "").length) {
+        const n = Math.min(10, digitos.length);
+        if (fones.some((f) => fim(f, n).length === n && fim(f, n) === fim(digitos, n))) return true;
+      }
+      if ((tipo === "auto" || tipo === "passaporte") && doc.length >= 5 && docs.includes(doc)) return true;
+      if ((tipo === "auto" || tipo === "nome") && palavras.length && /[a-z]/i.test(t)) {
+        if (nomes.some((n) => palavras.every((p2) => n.split(" ").some((w) => w.startsWith(p2))))) return true;
+      }
+      return false;
+    };
+    return reservas.filter(casa);
+  }
+
+  // netlify/functions/_lib/alocacao.mjs
+  function configDoProduto(frota, productCode) {
+    const esp = frota.produtos?.[productCode] || {};
+    return {
+      pesoMinValidoKg: esp.pesoMinValidoKg ?? frota.pesoMinValidoKg ?? 25,
+      pesoMaxPassageiroKg: esp.pesoMaxPassageiroKg ?? frota.pesoMaxPassageiroKg ?? 130,
+      aeronaves: esp.aeronaves || frota.padrao?.aeronaves || []
+    };
+  }
+  function novaSessao(cfg) {
+    return { aeronaves: cfg.aeronaves.map((a) => ({ ...a, pax: [] })), pendentes: [] };
+  }
+  var carga = (a) => a.pax.reduce((s, p2) => s + p2.peso, 0);
+  var livre = (a) => ({ assentos: a.assentos - a.pax.length, kg: a.cargaMaxKg - carga(a) });
+  function sugerirAssentos(a) {
+    const ordem = a.ordemAssentos || [];
+    [...a.pax].sort((x, y) => y.peso - x.peso).forEach((p2, i) => {
+      p2.assento = ordem[i] || `Assento ${i + 1}`;
+    });
+  }
+  function alocar(sessao, cfg, grupo) {
+    const s = sessao ? structuredClone(sessao) : novaSessao(cfg);
+    for (const a of cfg.aeronaves) if (!s.aeronaves.some((x) => x.id === a.id)) s.aeronaves.push({ ...a, pax: [] });
+    const ids = new Set(grupo.pax.map((p2) => p2.id));
+    for (const a of s.aeronaves) a.pax = a.pax.filter((p2) => !ids.has(p2.id));
+    s.pendentes = s.pendentes.filter((p2) => !ids.has(p2.id));
+    const base = (p2) => ({ id: p2.id, nome: p2.nome, peso: Math.round(p2.peso * 10) / 10, orderNumber: grupo.orderNumber });
+    const pendente = (p2, motivo) => s.pendentes.push({ ...base(p2), motivo });
+    const aptos = [];
+    for (const p2 of grupo.pax) {
+      if (!(p2.peso >= cfg.pesoMinValidoKg)) pendente(p2, "PESO_INVALIDO");
+      else if (p2.peso > cfg.pesoMaxPassageiroKg) pendente(p2, "PESO_ACIMA_LIMITE");
+      else aptos.push(p2);
+    }
+    if (aptos.length) {
+      const total = aptos.reduce((x, p2) => x + p2.peso, 0);
+      const cabe = (a, n, kg) => livre(a).assentos >= n && livre(a).kg >= kg;
+      const mesmaReserva = s.aeronaves.find((a) => a.pax.some((p2) => p2.orderNumber === grupo.orderNumber) && cabe(a, aptos.length, total));
+      const inteira = mesmaReserva || s.aeronaves.find((a) => cabe(a, aptos.length, total));
+      if (inteira) {
+        inteira.pax.push(...aptos.map(base));
+      } else {
+        for (const p2 of [...aptos].sort((x, y) => y.peso - x.peso)) {
+          const a = s.aeronaves.find((x) => x.pax.some((q) => q.orderNumber === grupo.orderNumber) && cabe(x, 1, p2.peso)) || s.aeronaves.find((x) => cabe(x, 1, p2.peso));
+          if (a) a.pax.push(base(p2));
+          else pendente(p2, "SEM_CAPACIDADE");
+        }
+      }
+    }
+    s.aeronaves.forEach(sugerirAssentos);
+    const resultado = grupo.pax.map((p2) => {
+      const a = s.aeronaves.find((x) => x.pax.some((q) => q.id === p2.id));
+      if (a) {
+        const q = a.pax.find((x) => x.id === p2.id);
+        return { id: p2.id, nome: p2.nome, aeronave: a.id, aeronaveNome: a.nome, assento: q.assento };
+      }
+      const pend = s.pendentes.find((x) => x.id === p2.id);
+      return { id: p2.id, nome: p2.nome, pendente: true, motivo: pend?.motivo };
+    });
+    return { sessao: s, resultado };
+  }
+  function resumoSessao(s) {
+    return {
+      aeronaves: s.aeronaves.map((a) => ({
+        id: a.id,
+        nome: a.nome,
+        assentos: a.assentos,
+        cargaMaxKg: a.cargaMaxKg,
+        ocupados: a.pax.length,
+        cargaKg: Math.round(carga(a) * 10) / 10,
+        pax: a.pax
+      })),
+      pendentes: s.pendentes
+    };
+  }
+
+  // netlify/functions/_lib/frota.json
+  var frota_default = {
+    _leia: "VALORES PROVIS\xD3RIOS \u2014 a opera\xE7\xE3o precisa confirmar assentos e carga \xFAtil (kg de passageiros) de cada aeronave. 'padrao' vale para todo produto que n\xE3o estiver em 'produtos' (chave = productCode do Rezdy).",
+    pesoMinValidoKg: 25,
+    pesoMaxPassageiroKg: 130,
+    padrao: {
+      aeronaves: [
+        { id: "A1", nome: "Aeronave 1", assentos: 3, cargaMaxKg: 280, ordemAssentos: ["Frente", "Tr\xE1s esquerda", "Tr\xE1s direita"] },
+        { id: "A2", nome: "Aeronave 2", assentos: 3, cargaMaxKg: 280, ordemAssentos: ["Frente", "Tr\xE1s esquerda", "Tr\xE1s direita"] }
+      ]
+    },
+    produtos: {
+      PDOORS: {
+        pesoMaxPassageiroKg: 120,
+        aeronaves: [
+          { id: "D1", nome: "Aeronave sem portas", assentos: 3, cargaMaxKg: 270, ordemAssentos: ["Frente", "Tr\xE1s esquerda", "Tr\xE1s direita"] }
+        ]
+      }
+    }
+  };
+
+  // previa/api-simulada.js
+  var CHAVE = "previa-totem-dados";
+  var ler = () => {
+    try {
+      return JSON.parse(localStorage.getItem(CHAVE)) || {};
+    } catch {
+      return {};
+    }
+  };
+  var gravar = (d) => localStorage.setItem(CHAVE, JSON.stringify(d));
+  var PIN = "1234";
+  var Erro = class extends Error {
+    constructor(status, msg, codigo) {
+      super(msg);
+      this.status = status;
+      this.codigo = codigo;
+    }
+  };
+  var rotas = {
+    "GET config": () => ({ demo: true, previa: true, jotform: { ativo: false }, pinDemo: PIN, exigeChave: false }),
+    "POST buscar": (c) => {
+      const data = hojeLocal();
+      const db = ler();
+      const achadas = procurar(reservasDemo(data).map(normalizarReserva), c.termo, c.tipo || "auto");
+      const resultados = [];
+      for (const r of achadas) for (const it of r.itens) {
+        const feito = db[`checkin/${data}/${r.orderNumber}-${it.indice}`];
+        resultados.push({
+          orderNumber: r.orderNumber,
+          item: it.indice,
+          produto: it.produto,
+          horario: horaLocal(it.inicio),
+          titular: mascararNome(r.cliente.nome),
+          passageiros: Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => {
+            const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
+            const ja = feito?.pax?.[i];
+            return { indice: i, primeiroNome: p2.primeiroNome || "", sobrenome: p2.sobrenome || "", feito: Boolean(ja), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
+          })
+        });
+      }
+      return { resultados, demo: true };
+    },
+    "POST pin": (c) => {
+      if (c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
+      return { ok: true };
+    },
+    "POST jotform-status": () => ({ enviado: false, demo: true }),
+    "POST checkin": (c) => {
+      const data = hojeLocal();
+      const db = ler();
+      const r = reservasDemo(data).map(normalizarReserva).find((x2) => x2.orderNumber === c.orderNumber);
+      const it = r?.itens[Number(c.item)];
+      if (!it) throw new Erro(404, "Reserva n\xE3o encontrada");
+      if (c.passageiros.some((p2) => p2.manual) && c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
+      const grupo = { orderNumber: r.orderNumber, pax: c.passageiros.map((p2) => ({ id: `${r.orderNumber}:${it.indice}:${p2.indice}`, nome: p2.nome, peso: Number(p2.peso) })) };
+      const kS = `sessao/${data}/${it.productCode}/${it.inicio}`;
+      const x = alocar(db[kS], configDoProduto(frota_default, it.productCode), grupo);
+      db[kS] = { ...x.sessao, produto: it.produto, productCode: it.productCode, inicio: it.inicio };
+      const kC = `checkin/${data}/${r.orderNumber}-${it.indice}`;
+      db[kC] ||= { pax: {} };
+      c.passageiros.forEach((p2, i) => {
+        db[kC].pax[p2.indice] = { ...x.resultado[i], peso: grupo.pax[i].peso };
+      });
+      gravar(db);
+      return {
+        orderNumber: r.orderNumber,
+        produto: it.produto,
+        horario: horaLocal(it.inicio),
+        titular: mascararNome(r.cliente.nome),
+        passageiros: x.resultado.map(({ nome, aeronaveNome, pendente, motivo }) => ({ nome, aeronaveNome, pendente, motivo })),
+        rezdy: { gravado: false }
+      };
+    },
+    "GET painel": (_c, url, headers) => {
+      if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
+      const data = url.searchParams.get("data") || hojeLocal();
+      const db = ler();
+      const sessoes = Object.entries(db).filter(([k]) => k.startsWith(`sessao/${data}/`)).map(([, s]) => ({ produto: s.produto, productCode: s.productCode, horario: horaLocal(s.inicio), inicio: s.inicio, ...resumoSessao(s) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
+      return { data, sessoes };
+    }
+  };
+  var fetchOriginal = window.fetch.bind(window);
+  window.fetch = async (entrada, init = {}) => {
+    const url = new URL(typeof entrada === "string" ? entrada : entrada.url, location.href);
+    const m = url.pathname.match(/\/api\/([a-z-]+)$/);
+    if (!m) return fetchOriginal(entrada, init);
+    const metodo = (init.method || "GET").toUpperCase();
+    const fn = rotas[`${metodo} ${m[1]}`];
+    const resp = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
+    if (!fn) return resp({ erro: "Rota n\xE3o encontrada" }, 404);
+    await new Promise((ok) => setTimeout(ok, 350));
+    try {
+      const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+      return resp(fn(init.body ? JSON.parse(init.body) : {}, url, headers));
+    } catch (e) {
+      return resp({ erro: e.message, codigo: e.codigo }, e.status || 500);
+    }
+  };
+})();

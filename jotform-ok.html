@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Formulário recebido</title>
+  <style>body{margin:0;height:100vh;display:grid;place-items:center;font:600 28px system-ui,sans-serif;color:#0c1622;text-align:center}</style>
+</head>
+<body>
+  <!-- Configure no Jotform: Configurações → Página de agradecimento → Redirecionar para
+       https://SEU-SITE.netlify.app/jotform-ok.html
+       O formulário roda dentro do totem; esta página avisa o totem na hora (mesma origem). -->
+  <div>✓<br>Obrigado! · Thank you! · ¡Gracias!</div>
+  <script>
+    try { window.parent.postMessage({ tipo: 'jotform-enviado' }, location.origin); } catch (e) {}
+  </script>
+</body>
+</html>

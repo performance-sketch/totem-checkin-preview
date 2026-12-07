@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <script src="assets/api-simulada.js?v=202612071623"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Painel do check-in — Vertical Rio</title>
+  <style>
+    :root { --fundo:#0c1622; --painel:#142233; --linha:#2a3f57; --texto:#f3f6fa; --suave:#9fb0c3; --destaque:#39a8f0; --ok:#2fbf71; --alerta:#f3b23a; }
+    body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.45 system-ui,"Segoe UI",sans-serif; }
+    header { display:flex; gap:1rem; align-items:center; padding:1rem 1.5rem; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+    h1 { font-size:1.2rem; margin:0 auto 0 0; }
+    input, button { font:inherit; padding:.5rem .8rem; border-radius:8px; border:1px solid var(--linha); background:var(--painel); color:var(--texto); }
+    button { background:var(--destaque); color:#04121f; font-weight:700; border:0; cursor:pointer; }
+    main { padding:1.5rem; display:flex; flex-direction:column; gap:1.5rem; }
+    .sessao { background:var(--painel); border:1px solid var(--linha); border-radius:14px; padding:1rem 1.2rem; }
+    .sessao h2 { margin:0 0 .8rem; font-size:1.05rem; }
+    .sessao h2 span { color:var(--destaque); margin-right:.6rem; }
+    .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1rem; }
+    .aero { border:1px solid var(--linha); border-radius:10px; padding:.8rem; }
+    .aero h3 { margin:0 0 .3rem; font-size:.95rem; }
+    .barra { height:6px; background:#22344a; border-radius:3px; overflow:hidden; margin:.3rem 0 .6rem; }
+    .barra i { display:block; height:100%; background:var(--ok); }
+    .barra i.cheia { background:var(--alerta); }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    td { padding:.25rem .3rem; border-top:1px solid #1e3045; }
+    td.n { text-align:right; white-space:nowrap; color:var(--suave); }
+    .pend { color:var(--alerta); }
+    .vazio, .msg { color:var(--suave); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Painel do check-in</h1>
+    <input type="date" id="data">
+    <input type="password" id="chave" placeholder="Chave do totem" autocomplete="off">
+    <input type="password" id="pin" placeholder="PIN do atendente" inputmode="numeric" autocomplete="off">
+    <button id="carregar">Carregar</button>
+    <label><input type="checkbox" id="auto" checked> atualizar a cada 30 s</label>
+  </header>
+  <main id="saida"><p class="msg">Digite o PIN e toque em Carregar.</p></main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const MOTIVO = { PESO_ACIMA_LIMITE: 'acima do limite de peso', SEM_CAPACIDADE: 'sem lugar nas aeronaves configuradas', PESO_INVALIDO: 'peso inválido' };
+    $('#data').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    // no próprio totem a chave já está salva; em outro computador, digite-a (fica só nesta aba)
+    const chaveSalva = (() => { try { return JSON.parse(localStorage.getItem('totemCfg') || '{}').chave || ''; } catch { return ''; } })();
+    if (chaveSalva) $('#chave').hidden = true;
+
+    async function carregar() {
+      const pin = $('#pin').value;
+      if (!pin) return;
+      const r = await fetch(`/api/painel?data=${$('#data').value}`, { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { $('#saida').innerHTML = `<p class="msg">${esc(d.erro || 'Erro')}</p>`; return; }
+      if (!d.sessoes.length) { $('#saida').innerHTML = '<p class="vazio">Nenhum check-in nesta data.</p>'; return; }
+      $('#saida').innerHTML = d.sessoes.map((s) => `
+        <section class="sessao">
+          <h2><span>${esc(s.horario)}</span>${esc(s.produto)} <small class="vazio">${esc(s.productCode || '')}</small></h2>
+          <div class="grade">
+            ${s.aeronaves.map((a) => `
+              <div class="aero">
+                <h3>${esc(a.nome)} — ${a.ocupados}/${a.assentos} lugares · ${String(a.cargaKg).replace('.', ',')}/${a.cargaMaxKg} kg</h3>
+                <div class="barra"><i class="${a.cargaKg / a.cargaMaxKg > .9 ? 'cheia' : ''}" style="width:${Math.min(100, a.cargaKg / a.cargaMaxKg * 100)}%"></i></div>
+                ${a.pax.length ? `<table>${a.pax.map((p) => `<tr><td>${esc(p.nome)}<br><small class="vazio">${esc(p.orderNumber)}</small></td><td class="n">${esc(p.assento || '')}</td><td class="n">${String(p.peso).replace('.', ',')} kg</td></tr>`).join('')}</table>` : '<p class="vazio">vazia</p>'}
+              </div>`).join('')}
+            ${s.pendentes.length ? `<div class="aero"><h3 class="pend">Pendentes — resolver no balcão</h3><table>${s.pendentes.map((p) => `<tr><td>${esc(p.nome)}<br><small class="vazio">${esc(p.orderNumber)} · ${esc(MOTIVO[p.motivo] || p.motivo)}</small></td><td class="n">${String(p.peso).replace('.', ',')} kg</td></tr>`).join('')}</table></div>` : ''}
+          </div>
+        </section>`).join('');
+    }
+    $('#carregar').onclick = carregar;
+    $('#pin').addEventListener('keydown', (e) => e.key === 'Enter' && carregar());
+    setInterval(() => $('#auto').checked && carregar(), 30000);
+  </script>
+</body>
+</html>
