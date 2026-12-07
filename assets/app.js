@@ -1,10 +1,14 @@
-// Totem de check-in — fluxo: idioma → busca → reserva → (por passageiro) termo Jotform → balança → conclusão.
+// Totem de check-in.
+// Fluxo: (1) uma chave de busca — código da reserva, telefone, passaporte ou nome e sobrenome — ou o QR code
+// gerado no celular; (2) a pessoa escolhe e confirma a reserva; (3) o totem pesa todos os passageiros da
+// reserva, um por vez, e conclui o check-in do grupo. O termo de responsabilidade é feito no celular;
+// quem chega sem ele tem o check-in concluído com "termo pendente" (assina no balcão).
 import { TEXTOS } from './i18n.js';
 import { Balanca, Estabilizador, CFG_PADRAO, MODELOS } from './balanca.js';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
-  chave: '', inatividadeSeg: 45, inatividadeFormSeg: 240, pesagemLimiteSeg: 30,
+  chave: '', inatividadeSeg: 45, pesagemLimiteSeg: 30,
   imprimir: false, mostrarPeso: false, ...CFG_PADRAO,
 };
 const cfg = { ...CFG_TOTEM, ...JSON.parse(localStorage.getItem('totemCfg') || '{}') };
@@ -12,15 +16,14 @@ const salvarCfg = () => localStorage.setItem('totemCfg', JSON.stringify(cfg));
 
 // ── estado da sessão (apagado a cada reinício, por privacidade) ─────────────
 let S;
-const novaSessao = () => ({ idioma: 'pt', tipo: 'nome', termo: '', resultados: [], reserva: null, pax: [], atual: null, pinManual: null });
+const novaSessao = () => ({ idioma: 'pt', termo: '', resultados: [], escolhida: null, reserva: null, pax: [], atual: null, pinManual: null });
 S = novaSessao();
-let servidor = { demo: false, jotform: { ativo: false } };
+let servidor = { demo: false };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const t = (k, ...a) => { const v = (TEXTOS[S.idioma] || TEXTOS.pt)[k] ?? TEXTOS.pt[k] ?? k; return typeof v === 'function' ? v(...a) : v; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '');
 
 function traduzir() {
   document.documentElement.lang = { pt: 'pt-BR', en: 'en', es: 'es' }[S.idioma];
@@ -54,7 +57,6 @@ function ir(tela) {
 
 function reiniciarTudo() {
   fecharModais();
-  $('#iframe-form').src = 'about:blank';
   S = novaSessao();
   try { sessionStorage.clear(); } catch {}
   ir('inicio');
@@ -72,11 +74,21 @@ function erro(e) {
   ir('erro');
 }
 
+function confirmar(msg) {
+  return new Promise((ok) => {
+    $('#confirmar-msg').textContent = msg;
+    const m = $('#modal-confirmar'); m.hidden = false;
+    const fim = (v) => { m.hidden = true; ok(v); };
+    $('#confirmar-sim').onclick = () => fim(true);
+    $('#confirmar-nao').onclick = () => fim(false);
+  });
+}
+
 // ── inatividade (LGPD: volta ao início e apaga os dados) ────────────────────
 let timerInat, timerConta;
 function limiteInatividade() {
-  if (telaAtual === 'inicio' || telaAtual === 'config' || telaAtual === 'processando') return 0;
-  if (telaAtual === 'formulario') return cfg.inatividadeFormSeg; // toques dentro do iframe não chegam aqui
+  if (telaAtual === 'config' || telaAtual === 'processando') return 0;
+  if (telaAtual === 'inicio') return S.termo ? cfg.inatividadeSeg : 0; // só se alguém começou a digitar
   if (telaAtual === 'concluido') return 30;
   if (telaAtual === 'pesagem') return Math.max(cfg.inatividadeSeg, 90);
   return cfg.inatividadeSeg;
@@ -100,15 +112,77 @@ function reiniciarInatividade() {
 $('#btn-continuar').addEventListener('click', () => { clearInterval(timerConta); $('#modal-inatividade').hidden = true; reiniciarInatividade(); });
 function fecharModais() { clearInterval(timerConta); $$('.modal').forEach((m) => { m.hidden = true; }); }
 
-// ── 1. início ───────────────────────────────────────────────────────────────
-$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => { S.idioma = b.dataset.idioma; pintarIdioma(); traduzir(); }));
+// ── 1. início: idioma, busca com uma chave, câmera ──────────────────────────
 const pintarIdioma = () => $$('.btn-idioma').forEach((b) => b.classList.toggle('ativo', b.dataset.idioma === S.idioma));
-$('#btn-sem-qr').addEventListener('click', () => ir('busca'));
+$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => { S.idioma = b.dataset.idioma; pintarIdioma(); traduzir(); montarTecladoBusca(); }));
+
+const LETRAS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM-\''];
+function montarTeclado(el, linhas, aoTecla, { espaco = true } = {}) {
+  el.innerHTML = '';
+  for (const l of linhas) {
+    const row = document.createElement('div'); row.className = 'tecla-linha';
+    for (const c of l) row.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: c, type: 'button', onclick: () => aoTecla(c) }));
+    el.append(row);
+  }
+  const fim = document.createElement('div'); fim.className = 'tecla-linha';
+  if (espaco) fim.append(Object.assign(document.createElement('button'), { className: 'tecla larga', textContent: t('espaco'), type: 'button', onclick: () => aoTecla(' ') }));
+  fim.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: t('limpar'), type: 'button', onclick: () => aoTecla('LIMPAR') }));
+  fim.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: '⌫', type: 'button', ariaLabel: t('apagar'), onclick: () => aoTecla('APAGAR') }));
+  el.append(fim);
+}
+const montarTecladoBusca = () => montarTeclado($('#teclado'), LETRAS, teclaBusca);
+
+function teclaBusca(c) {
+  if (c === 'APAGAR') S.termo = S.termo.slice(0, -1);
+  else if (c === 'LIMPAR') S.termo = '';
+  else if (S.termo.length < 60) {
+    if (c === ' ' && (!S.termo || S.termo.endsWith(' '))) return;
+    S.termo += c.toUpperCase();
+  }
+  $('#aviso-busca').hidden = true;
+  pintarBusca();
+  reiniciarInatividade();
+}
+function pintarBusca() {
+  $('#texto-busca').textContent = S.termo;
+  $('#placeholder-busca').hidden = Boolean(S.termo);
+  $('#btn-buscar').disabled = S.termo.replace(/\s/g, '').length < 3;
+}
+// teclado físico também funciona (sem abrir o teclado do Windows)
+document.addEventListener('keydown', (e) => {
+  if (telaAtual !== 'inicio' || !$('#modal-pin').hidden) return;
+  if (e.key === 'Enter') return !$('#btn-buscar').disabled && buscar();
+  if (e.key === 'Backspace') return teclaBusca('APAGAR');
+  if (e.key.length === 1 && /[\p{L}\p{N} +'-]/u.test(e.key)) teclaBusca(e.key);
+});
+$('#btn-buscar').addEventListener('click', () => buscar());
+
+async function buscar() {
+  const termo = S.termo.trim();
+  // sem números = busca por nome: precisa de nome e sobrenome
+  if (!/\d/.test(termo) && termo.split(/\s+/).filter((p) => p.length >= 2).length < 2) {
+    $('#aviso-busca').textContent = t('precisaSobrenome');
+    $('#aviso-busca').hidden = false;
+    return;
+  }
+  $('#processando-msg').textContent = t('buscando');
+  ir('processando');
+  try {
+    const d = await api('buscar', { termo });
+    S.resultados = d.resultados;
+    if (!d.resultados.length) { $('#nada-titulo').textContent = t('naoAchou'); return ir('nada'); }
+    S.escolhida = d.resultados.length === 1 ? 0 : null;
+    ir('resultados');
+  } catch (e) {
+    if (e.codigo === 'NOME') { ir('inicio'); $('#aviso-busca').textContent = t('precisaSobrenome'); $('#aviso-busca').hidden = false; return; }
+    erro(e);
+  }
+}
 
 // câmera: lê o QR code gerado no celular (tudo processado aqui; nenhuma imagem sai do totem)
 let stream, timerScan, ultimoRuim = { token: '', ate: 0 };
-const tela = document.createElement('canvas');
-const ctx = tela.getContext('2d', { willReadFrequently: true });
+const quadro = document.createElement('canvas');
+const ctx = quadro.getContext('2d', { willReadFrequently: true });
 function avisoCamera(msg, seg = 0) {
   const el = $('#camera-msg');
   el.textContent = msg; el.hidden = !msg;
@@ -134,7 +208,7 @@ function lerQr() {
   const v = $('#video');
   if (v.readyState >= 2 && v.videoWidth && window.jsQR) {
     const w = 640, h = Math.round((v.videoHeight * w) / v.videoWidth);
-    tela.width = w; tela.height = h;
+    quadro.width = w; quadro.height = h;
     ctx.drawImage(v, 0, 0, w, h);
     const codigo = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
     const txt = codigo?.data?.trim();
@@ -150,15 +224,17 @@ async function qrLido(token) {
   $('#processando-msg').textContent = t('lendoQr');
   ir('processando');
   try {
-    const r = await api('totem-qr', { token });
-    abrirReserva(r, { viaQr: true });
+    iniciarPesagem(await api('totem-qr', { token })); // pelo QR a reserva já é conhecida: vai direto à balança
   } catch (e) {
     ultimoRuim = { token, ate: Date.now() + 6000 };
     ir('inicio');
     avisoCamera(e.codigo === 'DATA' ? t('qrOutroDia') : e.status === 400 || e.status === 401 || e.status === 404 ? t('qrInvalido') : t('erroDica'), 6);
   }
 }
-aoEntrar.inicio = () => { pintarIdioma(); ligarCamera().then((ok) => ok && lerQr()); };
+aoEntrar.inicio = () => {
+  pintarIdioma(); montarTecladoBusca(); pintarBusca(); $('#aviso-busca').hidden = true;
+  ligarCamera().then((ok) => ok && lerQr());
+};
 aoSair.inicio = () => clearTimeout(timerScan);
 $$('#demo-qr button').forEach((b) => b.addEventListener('click', async () => {
   try { const d = await api('demo-qr', { orderNumber: b.dataset.order }); qrLido(d.token); } catch (e) { erro(e); }
@@ -168,195 +244,44 @@ let toqueCanto;
 $('#canto-config').addEventListener('pointerdown', () => { toqueCanto = setTimeout(() => pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')), 3000); });
 ['pointerup', 'pointerleave'].forEach((ev) => $('#canto-config').addEventListener(ev, () => clearTimeout(toqueCanto)));
 
-// ── 2. busca com teclado na tela ────────────────────────────────────────────
-const LAYOUT = {
-  letras: ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM-\''],
-  numeros: ['123', '456', '789', '+0'],
-};
-const MAX = { nome: 60, passaporte: 20, telefone: 20, reserva: 20 };
-
-function montarTeclado(el, linhas, aoTecla, { espaco = true } = {}) {
-  el.innerHTML = '';
-  for (const l of linhas) {
-    const row = document.createElement('div'); row.className = 'tecla-linha';
-    for (const c of l) row.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: c, type: 'button', onclick: () => aoTecla(c) }));
-    el.append(row);
-  }
-  const fim = document.createElement('div'); fim.className = 'tecla-linha';
-  if (espaco) fim.append(Object.assign(document.createElement('button'), { className: 'tecla larga', textContent: t('espaco'), type: 'button', onclick: () => aoTecla(' ') }));
-  fim.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: t('limpar'), type: 'button', onclick: () => aoTecla('LIMPAR') }));
-  fim.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: '⌫', type: 'button', ariaLabel: t('apagar'), onclick: () => aoTecla('APAGAR') }));
-  el.append(fim);
-}
-
-function teclaBusca(c) {
-  if (c === 'APAGAR') S.termo = S.termo.slice(0, -1);
-  else if (c === 'LIMPAR') S.termo = '';
-  else if (S.termo.length < MAX[S.tipo]) {
-    if (c === ' ' && (!S.termo || S.termo.endsWith(' '))) return;
-    S.termo += S.tipo === 'nome' ? (S.termo === '' || S.termo.endsWith(' ') ? c : c.toLowerCase()) : c;
-  }
-  pintarBusca();
-}
-function pintarBusca() {
-  $('#texto-busca').textContent = S.termo;
-  $('#btn-buscar').disabled = S.termo.replace(/\s/g, '').length < 3;
-}
-function escolherTipo(tipo) {
-  S.tipo = tipo; S.termo = '';
-  $$('#abas-busca button').forEach((b) => b.classList.toggle('ativa', b.dataset.tipo === tipo));
-  $('#dica-busca').textContent = t(`digite_${tipo}`);
-  montarTeclado($('#teclado'), tipo === 'telefone' ? LAYOUT.numeros : LAYOUT.letras, teclaBusca, { espaco: tipo === 'nome' });
-  $('#teclado').classList.toggle('numerico', tipo === 'telefone');
-  pintarBusca();
-}
-$$('#abas-busca button').forEach((b) => b.addEventListener('click', () => escolherTipo(b.dataset.tipo)));
-aoEntrar.busca = () => escolherTipo(S.tipo);
-// teclado físico também funciona (sem abrir o teclado do Windows)
-document.addEventListener('keydown', (e) => {
-  if (telaAtual !== 'busca') return;
-  if (e.key === 'Enter') return !$('#btn-buscar').disabled && buscar();
-  if (e.key === 'Backspace') return teclaBusca('APAGAR');
-  if (e.key.length === 1 && /[\p{L}\p{N} +'-]/u.test(e.key)) teclaBusca(e.key.toUpperCase());
-});
-$('#btn-buscar').addEventListener('click', () => buscar());
-
-async function buscar() {
-  $('#processando-msg').textContent = t('buscando');
-  ir('processando');
-  try {
-    const d = await api('buscar', { termo: S.termo.trim(), tipo: S.tipo });
-    S.resultados = d.resultados;
-    if (!d.resultados.length) return ir('nada');
-    if (d.resultados.length === 1) return abrirReserva(d.resultados[0]);
-    ir('resultados');
-  } catch (e) { erro(e); }
-}
-
-// ── 3. várias reservas ──────────────────────────────────────────────────────
+// ── 2. seleção e confirmação da reserva ─────────────────────────────────────
 aoEntrar.resultados = () => {
-  $('#lista-resultados').innerHTML = S.resultados.map((r, i) => `
-    <button class="cartao" data-i="${i}">
+  $('#titulo-resultados').textContent = S.resultados.length === 1 ? t('confirmeReserva') : t('escolhaConfirme');
+  $('#lista-resultados').innerHTML = S.resultados.map((r, i) => {
+    const nomes = r.passageiros.map((p) => p.primeiroNome).filter(Boolean).join(', ');
+    return `<button class="cartao reserva ${S.escolhida === i ? 'escolhida' : ''}" data-i="${i}">
+      <div class="marcador"></div>
       <div class="cartao-hora">${esc(r.horario)}</div>
-      <div><strong>${esc(r.produto)}</strong><br><span class="dica">${esc(t('titular'))}: ${esc(r.titular)} · ${esc(t('passageirosN', r.passageiros.length))}</span></div>
-    </button>`).join('');
-  $$('#lista-resultados .cartao').forEach((b) => b.addEventListener('click', () => abrirReserva(S.resultados[b.dataset.i])));
-};
-
-// ── 4. passageiros ──────────────────────────────────────────────────────────
-function abrirReserva(r, { viaQr = false } = {}) {
-  S.reserva = r;
-  S.pax = r.passageiros.map((p) => ({
-    ...p,
-    nome: `${p.primeiroNome} ${p.sobrenome}`.trim(),
-    formCelular: Boolean(p.formOk), // formulário já enviado pelo celular: só falta pesar
-    sessaoForm: null, formOk: Boolean(p.formOk), peso: null, manual: false,
-  }));
-  if (viaQr && S.pax.some((p) => !p.feito && p.formCelular)) return proximoOuConcluir();
-  ir('passageiros');
-}
-
-const nomePax = (p) => p.nome || t('passageiro', p.indice + 1);
-const paxPronto = (p) => !p.feito && p.formOk && p.peso != null;
-
-aoEntrar.passageiros = () => {
-  const r = S.reserva;
-  $('#titulo-reserva').textContent = `${r.produto} · ${t('voo')} ${t('as')} ${r.horario}`;
-  $('#lista-pax').innerHTML = S.pax.map((p, i) => {
-    const chip = (ok, txt) => `<span class="chip ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${esc(txt)}</span>`;
-    const estado = p.feito
-      ? `<span class="chip ok">✓ ${esc(t('feito'))}${p.aeronaveNome ? ' · ' + esc(p.aeronaveNome) : ''}</span>`
-      : chip(p.formOk, t('termo')) + chip(p.peso != null, t('peso'));
-    const botao = p.feito ? '' : `<span class="btn-mini">${esc(paxPronto(p) ? t('refazer') : t('comecar'))}</span>`;
-    return `<button class="cartao pax ${p.feito ? 'feito' : ''}" data-i="${i}" ${p.feito ? 'disabled' : ''}>
-      <div class="pax-num">${p.indice + 1}</div><div class="pax-nome"><strong>${esc(nomePax(p))}</strong><div>${estado}</div></div>${botao}</button>`;
+      <div class="reserva-info"><strong>${esc(r.produto)}</strong>
+        <span class="dica">${esc(t('titular'))}: ${esc(r.titular)} · ${esc(r.orderNumber)}</span>
+        <span class="dica">${esc(t('passageirosN', r.passageiros.length))}${nomes ? ` — ${esc(nomes)}` : ''}</span></div>
+    </button>`;
   }).join('');
-  $$('#lista-pax .cartao').forEach((b) => b.addEventListener('click', () => comecarPax(S.pax[b.dataset.i])));
-  const prontos = S.pax.filter(paxPronto).length;
-  const faltam = S.pax.filter((p) => !p.feito && !paxPronto(p)).length;
-  const btn = $('#btn-concluir');
-  btn.disabled = prontos === 0;
-  btn.textContent = faltam && prontos ? t('concluirParcial', prontos, prontos + faltam) : t('concluir');
+  $$('#lista-resultados .cartao').forEach((b) => b.addEventListener('click', () => { S.escolhida = Number(b.dataset.i); aoEntrar.resultados(); }));
+  $('#btn-confirmar-reserva').disabled = S.escolhida == null;
 };
+$('#btn-confirmar-reserva').addEventListener('click', () => S.escolhida != null && iniciarPesagem(S.resultados[S.escolhida]));
 
-function comecarPax(p) {
-  S.atual = p;
-  p.peso = null; p.manual = false;
-  if (p.formCelular) return ir('pesagem');
-  p.formOk = false;
-  ir('formulario');
-}
+// ── 3. pesagem de todos os passageiros, um por vez ──────────────────────────
+const nomePax = (p) => p.nome || t('passageiro', p.indice + 1);
+const naFila = (p) => !p.feito && !p.ausente;
 
-$('#btn-concluir').addEventListener('click', async () => {
-  const faltam = S.pax.filter((p) => !p.feito && !paxPronto(p)).length;
-  if (faltam && !(await confirmar(t('confirmarParcial', faltam)))) return;
-  concluir();
-});
-
-function confirmar(msg) {
-  return new Promise((ok) => {
-    $('#confirmar-msg').textContent = msg;
-    const m = $('#modal-confirmar'); m.hidden = false;
-    const fim = (v) => { m.hidden = true; ok(v); };
-    $('#confirmar-sim').onclick = () => fim(true);
-    $('#confirmar-nao').onclick = () => fim(false);
-  });
-}
-
-// ── 5. formulário Jotform (pré-preenchido) ──────────────────────────────────
-let pollForm;
-const IDIOMA_JOTFORM = { pt: 'pt', en: 'en', es: 'es' };
-
-aoEntrar.formulario = () => {
-  const p = S.atual;
-  p.sessaoForm = uid();
-  $('#form-pax').textContent = nomePax(p);
-  $('#form-status').textContent = t('formAguardando');
-  const jf = servidor.jotform;
-  if (!jf.ativo) { // demonstração: termo simples na própria tela
-    $('#iframe-form').hidden = true; $('#form-demo').hidden = false; $('#btn-ja-enviei').hidden = true;
-    $('#demo-aceite').checked = false; $('#demo-confirmar').disabled = true;
-    return;
+function iniciarPesagem(r) {
+  S.reserva = r;
+  S.pax = r.passageiros.map((p) => ({ ...p, nome: `${p.primeiroNome} ${p.sobrenome}`.trim(), peso: null, manual: false, ausente: false }));
+  if (!S.pax.some(naFila)) {
+    $('#nada-titulo').textContent = t('jaFeito');
+    return ir('nada');
   }
-  $('#iframe-form').hidden = false; $('#form-demo').hidden = true; $('#btn-ja-enviei').hidden = false;
-  const dados = {
-    primeiroNome: p.primeiroNome, sobrenome: p.sobrenome, nome: p.nome,
-    orderNumber: S.reserva.orderNumber, produto: S.reserva.produto, horario: S.reserva.horario,
-    passageiro: String(p.indice + 1), sessao: p.sessaoForm, idioma: S.idioma,
-  };
-  const url = new URL(jf.url);
-  for (const [campo, chave] of Object.entries(jf.prefill || {})) if (dados[chave]) url.searchParams.set(campo, dados[chave]);
-  if (jf.paramIdioma) url.searchParams.set(jf.paramIdioma, IDIOMA_JOTFORM[S.idioma]);
-  $('#iframe-form').src = url.toString();
-  pollForm = setInterval(() => conferirForm(false), 4000);
-};
-aoSair.formulario = () => { clearInterval(pollForm); $('#iframe-form').src = 'about:blank'; };
-
-async function conferirForm(avisar) {
-  const p = S.atual;
-  if (!p?.sessaoForm || p.formOk) return;
-  try {
-    const d = await api('jotform-status', { sessao: p.sessaoForm });
-    if (d.enviado) return formRecebido();
-    if (avisar) $('#form-status').textContent = t('formNaoRecebido');
-  } catch (e) { if (avisar) $('#form-status').textContent = t('erroDica'); }
+  proximoOuConcluir();
 }
-function formRecebido() {
-  if (telaAtual !== 'formulario' || S.atual.formOk) return;
-  S.atual.formOk = true;
-  $('#form-status').textContent = t('formRecebido');
-  clearInterval(pollForm);
-  setTimeout(() => ir('pesagem'), 900);
-}
-$('#btn-ja-enviei').addEventListener('click', () => conferirForm(true));
-// página de agradecimento do Jotform (redirecionamento para /jotform-ok.html) avisa na hora
-window.addEventListener('message', (e) => {
-  if (e.origin === location.origin && e.data?.tipo === 'jotform-enviado') conferirForm(false);
-});
-$('#demo-aceite').addEventListener('change', (e) => { $('#demo-confirmar').disabled = !e.target.checked; });
-$('#demo-confirmar').addEventListener('click', formRecebido);
 
-// ── 6. pesagem ──────────────────────────────────────────────────────────────
+function proximoOuConcluir() {
+  const proximo = S.pax.find((p) => naFila(p) && p.peso == null);
+  if (proximo) { S.atual = proximo; return ir('pesagem'); }
+  concluir();
+}
+
 let balanca;
 const estab = new Estabilizador();
 let precisaZerar = false, timerLimite, capturando = false;
@@ -380,16 +305,20 @@ function iniciarBalanca() {
 
 aoEntrar.pesagem = () => {
   const p = S.atual;
+  const fila = S.pax.filter((x) => !x.feito);
+  $('#peso-progresso').textContent = t('progresso', fila.indexOf(p) + 1, fila.length);
+  $('#peso-pontos').innerHTML = fila.map((x) => `<i class="${x === p ? 'atual' : x.peso != null ? 'ok' : x.ausente ? 'pulado' : ''}"></i>`).join('');
   $('#peso-pax').textContent = nomePax(p);
   $('#peso-aviso').hidden = true;
   $('#btn-pesar-de-novo').hidden = true;
   $('#simulador').hidden = cfg.modo !== 'simulador';
   $('#anel').className = 'anel';
+  $('#peso-icone').textContent = '⚖️';
   $('#peso-valor').textContent = '';
   estab.limpar();
   capturando = true;
   // se ainda tem alguém na balança (passageiro anterior), espera esvaziar
-  precisaZerar = (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
+  precisaZerar = S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
   $('#peso-msg').textContent = precisaZerar ? t('pesagemDescer') : t('pesagemInstr');
   clearTimeout(timerLimite);
   timerLimite = setTimeout(balancaFalhou, cfg.pesagemLimiteSeg * 1000);
@@ -409,8 +338,7 @@ function aoLer(l) {
   if (r.estado === 'vazia') { anel.className = 'anel'; $('#peso-valor').textContent = ''; return; }
   $('#peso-valor').textContent = cfg.mostrarPeso ? `${r.kg.toFixed(1).replace('.', ',')} kg` : '';
   if (r.estado === 'medindo') { anel.className = 'anel medindo'; $('#peso-msg').textContent = t('estabilizando'); return; }
-  // estável → registra
-  registrarPeso(r.kg, false);
+  registrarPeso(r.kg, false); // estável → registra
 }
 
 function registrarPeso(kg, manual) {
@@ -422,16 +350,7 @@ function registrarPeso(kg, manual) {
   $('#peso-icone').textContent = '✓';
   $('#peso-msg').textContent = t('pesoOk');
   $('#peso-aviso').hidden = true;
-  setTimeout(() => { $('#peso-icone').textContent = '⚖️'; if (telaAtual === 'pesagem') proximoOuConcluir(); }, 1500);
-}
-
-// Depois de cada pesagem: chama o próximo passageiro que já fez o formulário pelo celular;
-// quem ainda não fez o formulário aparece na lista de passageiros.
-function proximoOuConcluir() {
-  const doCelular = S.pax.find((p) => !p.feito && p.formCelular && p.peso == null);
-  if (doCelular) { S.atual = doCelular; return ir('pesagem'); }
-  if (S.pax.some((p) => !p.feito && !paxPronto(p))) return ir('passageiros');
-  concluir();
+  setTimeout(() => { if (telaAtual === 'pesagem' && S.atual === p) proximoOuConcluir(); }, 1500);
 }
 
 function balancaFalhou() {
@@ -442,6 +361,15 @@ function balancaFalhou() {
 }
 $('#btn-pesar-de-novo').addEventListener('click', () => { if (balanca?.status !== 'ok') iniciarBalanca(); aoEntrar.pesagem(); });
 $$('#simulador button').forEach((b) => b.addEventListener('click', () => balanca?.simular(Number(b.dataset.kg))));
+
+$('#btn-ausente').addEventListener('click', async () => {
+  const p = S.atual;
+  if (!(await confirmar(t('confirmarAusente', nomePax(p))))) return;
+  p.ausente = true;
+  if (!S.pax.some((x) => naFila(x))) return S.pax.some((x) => x.peso != null) ? concluir() : reiniciarTudo();
+  proximoOuConcluir();
+});
+$('#btn-cancelar-pesagem').addEventListener('click', async () => { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); });
 
 // plano B: atendente digita o peso (com PIN conferido no servidor)
 $('#btn-atendente').addEventListener('click', async () => {
@@ -480,40 +408,38 @@ const pedirPin = (titulo) => teclado(titulo, {
 });
 const pedirNumero = (titulo) => teclado(titulo, { mascara: false, validar: async (v) => (Number(v) > 0 ? Number(v) : false) });
 
-// ── 7. conclusão ────────────────────────────────────────────────────────────
+
+// ── 4. conclusão do grupo ───────────────────────────────────────────────────
 async function concluir() {
-  const prontos = S.pax.filter(paxPronto);
-  if (!prontos.length) return ir('passageiros');
+  const pesados = S.pax.filter((p) => !p.feito && p.peso != null);
+  if (!pesados.length) return reiniciarTudo();
   $('#processando-msg').textContent = t('finalizando');
   ir('processando');
   try {
     const d = await api('checkin', {
       orderNumber: S.reserva.orderNumber,
       item: S.reserva.item,
-      pin: prontos.some((p) => p.manual) ? S.pinManual : undefined,
-      passageiros: prontos.map((p) => ({ indice: p.indice, nome: p.nome || t('passageiro', p.indice + 1), peso: p.peso, manual: p.manual, sessaoForm: p.sessaoForm })),
+      pin: pesados.some((p) => p.manual) ? S.pinManual : undefined,
+      passageiros: pesados.map((p) => ({ indice: p.indice, nome: p.nome || t('passageiro', p.indice + 1), peso: p.peso, manual: p.manual })),
     });
-    prontos.forEach((p, i) => { p.feito = true; p.aeronaveNome = d.passageiros[i]?.aeronaveNome; });
+    pesados.forEach((p) => { p.feito = true; });
     mostrarConclusao(d);
-  } catch (e) {
-    if (e.codigo === 'FORM') { const p = prontos[0]; p.formOk = false; return ir('passageiros'); }
-    erro(e);
-  }
+  } catch (e) { erro(e); }
 }
 
 function mostrarConclusao(d) {
   $('#conc-voo').textContent = `${d.produto} · ${t('voo')} ${t('as')} ${d.horario}`;
+  const linha = (p) => p.pendente ? `${t('procureBalcao')} — ${t('motivo_' + p.motivo)}` : `${t('aeronave')}: ${p.aeronaveNome}`;
   $('#conc-pax').innerHTML = d.passageiros.map((p) => `
-    <div class="linha-pax ${p.pendente ? 'pend' : ''}"><strong>${esc(p.nome)}</strong>
-      <span>${p.pendente ? `${esc(t('procureBalcao'))} — ${esc(t('motivo_' + p.motivo))}` : `${esc(t('aeronave'))}: ${esc(p.aeronaveNome)}`}</span></div>`).join('');
-  const conteudo = `VRCHECKIN|${d.orderNumber}|${S.reserva.item}`;
+    <div class="linha-pax ${p.pendente || p.formPendente ? 'pend' : ''}"><strong>${esc(p.nome)}</strong>
+      <span>${esc(linha(p))}${p.formPendente ? `<br><em>${esc(t('termoPendente'))}</em>` : ''}</span></div>`).join('');
   let svg = '';
-  try { const qr = window.qrcode(0, 'M'); qr.addData(conteudo); qr.make(); svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch {}
+  try { const qr = window.qrcode(0, 'M'); qr.addData(`VRCHECKIN|${d.orderNumber}|${S.reserva.item}`); qr.make(); svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch {}
   $('#conc-qr').innerHTML = svg;
   $('#recibo').innerHTML = `
     <div class="r-marca">VERTICAL RIO</div><div>Check-in · ${new Date().toLocaleString('pt-BR')}</div><hr>
     <div><b>${esc(d.produto)}</b></div><div>${esc(t('voo'))} ${esc(t('as'))} ${esc(d.horario)} · ${esc(d.orderNumber)}</div><hr>
-    ${d.passageiros.map((p) => `<div>${esc(p.nome)}<br>&nbsp;&nbsp;${p.pendente ? esc(t('procureBalcao')) : `${esc(t('aeronave'))}: ${esc(p.aeronaveNome)}`}</div>`).join('')}
+    ${d.passageiros.map((p) => `<div>${esc(p.nome)}<br>&nbsp;&nbsp;${esc(linha(p))}${p.formPendente ? `<br>&nbsp;&nbsp;${esc(t('termoPendente'))}` : ''}</div>`).join('')}
     <hr><div class="r-qr">${svg}</div><div>${esc(t('mostreQr'))}</div>`;
   ir('concluido');
   if (cfg.imprimir) setTimeout(() => window.print(), 400);

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612071656"></script>
+  <script src="assets/api-simulada.js?v=202612071723"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
@@ -64,7 +64,7 @@
               <div class="aero">
                 <h3>${esc(a.nome)} — ${a.ocupados}/${a.assentos} lugares · ${String(a.cargaKg).replace('.', ',')}/${a.cargaMaxKg} kg</h3>
                 <div class="barra"><i class="${a.cargaKg / a.cargaMaxKg > .9 ? 'cheia' : ''}" style="width:${Math.min(100, a.cargaKg / a.cargaMaxKg * 100)}%"></i></div>
-                ${a.pax.length ? `<table>${a.pax.map((p) => `<tr><td>${esc(p.nome)}<br><small class="vazio">${esc(p.orderNumber)}</small></td><td class="n">${esc(p.assento || '')}</td><td class="n">${String(p.peso).replace('.', ',')} kg</td></tr>`).join('')}</table>` : '<p class="vazio">vazia</p>'}
+                ${a.pax.length ? `<table>${a.pax.map((p) => `<tr><td>${esc(p.nome)}<br><small class="vazio">${esc(p.orderNumber)}</small>${p.formPendente ? ' <small class="pend">· termo pendente</small>' : ''}</td><td class="n">${esc(p.assento || '')}</td><td class="n">${String(p.peso).replace('.', ',')} kg</td></tr>`).join('')}</table>` : '<p class="vazio">vazia</p>'}
               </div>`).join('')}
             ${s.pendentes.length ? `<div class="aero"><h3 class="pend">Pendentes — resolver no balcão</h3><table>${s.pendentes.map((p) => `<tr><td>${esc(p.nome)}<br><small class="vazio">${esc(p.orderNumber)} · ${esc(MOTIVO[p.motivo] || p.motivo)}</small></td><td class="n">${String(p.peso).replace('.', ',')} kg</td></tr>`).join('')}</table></div>` : ''}
           </div>

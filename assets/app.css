@@ -154,3 +154,36 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .passos-totem li::before { content: counter(p); width: 2rem; height: 2rem; border-radius: 50%; background: var(--painel2); color: var(--destaque); display: grid; place-items: center; font-weight: 800; }
 .demo-qr { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; align-items: center; font-size: .8rem; color: var(--alerta); }
 .demo-qr button { background: var(--painel2); border: 1px dashed var(--alerta); border-radius: 8px; padding: .5rem .8rem; font-size: .8rem; }
+
+/* v3: busca de campo único + QR na mesma tela, seleção/confirmação, pesagem em sequência */
+[data-tela=inicio] { gap: 1rem; }
+[data-tela=inicio] h1 { font-size: 2.1rem; margin-top: .4rem; }
+.campo { position: relative; }
+.campo .placeholder { color: #8a97a6; font-weight: 500; font-size: 1.15rem; letter-spacing: 0; white-space: normal; }
+[data-tela=inicio] .teclado { flex: none; }
+[data-tela=inicio] .btn-principal { width: 100%; }
+.ou { display: flex; align-items: center; gap: 1rem; color: var(--suave); text-transform: uppercase; font-size: .85rem; letter-spacing: .15em; }
+.ou::before, .ou::after { content: ""; flex: 1; height: 1px; background: var(--linha); }
+.bloco-qr { display: flex; gap: 1.4rem; align-items: center; background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 1rem; }
+.bloco-qr .camera { width: 15rem; flex: none; border-radius: 16px; border-width: 2px; }
+.bloco-qr .mira { inset: 14% 20%; border-width: 3px; border-radius: 12px; }
+.bloco-qr .camera-msg { font-size: .75rem; padding: .5rem .6rem; left: .5rem; right: .5rem; bottom: .5rem; }
+.bloco-qr-texto { display: flex; flex-direction: column; gap: .4rem; font-size: 1.15rem; }
+.bloco-qr-texto strong { font-size: 1.3rem; }
+.bloco-qr-texto > span { color: var(--suave); }
+.bloco-qr .demo-qr { justify-content: flex-start; margin-top: .4rem; }
+
+.cartao.reserva { gap: 1rem; }
+.cartao.reserva .marcador { width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 3px solid var(--linha); flex: none; }
+.cartao.reserva.escolhida { border-color: var(--destaque); box-shadow: inset 0 0 0 2px var(--destaque); }
+.cartao.reserva.escolhida .marcador { border-color: var(--destaque); background: radial-gradient(var(--destaque) 45%, transparent 50%); }
+.reserva-info { display: flex; flex-direction: column; gap: .25rem; }
+
+.topo-pesagem { align-items: flex-start; }
+.progresso { color: var(--destaque); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .85rem; margin-bottom: .2rem; }
+.pontos { display: flex; gap: .5rem; justify-content: center; }
+.pontos i { width: .9rem; height: .9rem; border-radius: 50%; background: var(--linha); }
+.pontos i.atual { background: var(--destaque); transform: scale(1.3); }
+.pontos i.ok { background: var(--ok); }
+.pontos i.pulado { background: transparent; border: 2px solid var(--linha); }
+.linha-pax em { color: #ffd98c; font-style: normal; font-size: .9rem; }

@@ -66,6 +66,13 @@
         status: "CONFIRMED",
         customer: { firstName: "Maria", lastName: "Oliveira", mobile: "+55 21 98888-1111", countryCode: "BR" },
         items: [item("Voo Rio Completo 30 min", "PRIO30", "14:30", 2, [p("Maria", "Oliveira", "BR998877"), p("Pedro", "Oliveira", "BR112233")])]
+      },
+      {
+        // mesmo nome da DEMO101, outra reserva: mostra a tela de escolha
+        orderNumber: "DEMO105",
+        status: "CONFIRMED",
+        customer: { firstName: "Maria", lastName: "Souza", mobile: "+55 11 97777-2222", countryCode: "BR" },
+        items: [item("Voo sem portas 15 min", "PDOORS", "16:00", 1, [p("Maria", "Souza", "FZ123456")])]
       }
     ];
   }
@@ -165,7 +172,7 @@
     const ids = new Set(grupo.pax.map((p2) => p2.id));
     for (const a of s.aeronaves) a.pax = a.pax.filter((p2) => !ids.has(p2.id));
     s.pendentes = s.pendentes.filter((p2) => !ids.has(p2.id));
-    const base = (p2) => ({ id: p2.id, nome: p2.nome, peso: Math.round(p2.peso * 10) / 10, orderNumber: grupo.orderNumber });
+    const base = (p2) => ({ id: p2.id, nome: p2.nome, peso: Math.round(p2.peso * 10) / 10, orderNumber: grupo.orderNumber, ...p2.formPendente ? { formPendente: true } : {} });
     const pendente = (p2, motivo) => s.pendentes.push({ ...base(p2), motivo });
     const aptos = [];
     for (const p2 of grupo.pax) {
@@ -301,6 +308,8 @@
   var rotas = {
     "GET config": () => ({ demo: true, previa: true, jotform: { ativo: false }, pinDemo: PIN, exigeChave: false }),
     "POST buscar": (c) => {
+      const termo = String(c.termo || "").trim();
+      if (!/\d/.test(termo) && normTexto(termo).split(" ").filter((p2) => p2.length >= 2).length < 2) throw new Erro(400, "Digite nome e sobrenome", "NOME");
       const data = hojeLocal();
       const resultados = [];
       for (const r of procurar(reservas(data), c.termo, c.tipo || "auto")) for (const it of r.itens) resultados.push(montar(r, it, data));
@@ -358,7 +367,8 @@
       const db = ler();
       const { r, it } = itemDe(c.orderNumber, Number(c.item), data);
       if (c.passageiros.some((p2) => p2.manual) && c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
-      const grupo = { orderNumber: r.orderNumber, pax: c.passageiros.map((p2) => ({ id: `${r.orderNumber}:${it.indice}:${p2.indice}`, nome: p2.nome, peso: Number(p2.peso) })) };
+      const pre = preDe(db, data, r.orderNumber, it.indice);
+      const grupo = { orderNumber: r.orderNumber, pax: c.passageiros.map((p2) => ({ id: `${r.orderNumber}:${it.indice}:${p2.indice}`, nome: p2.nome, peso: Number(p2.peso), formPendente: !pre.pax[p2.indice] })) };
       const kS = `sessao/${data}/${it.productCode}/${it.inicio}`;
       const x = alocar(db[kS], configDoProduto(frota_default, it.productCode), grupo);
       db[kS] = { ...x.sessao, produto: it.produto, productCode: it.productCode, inicio: it.inicio };
@@ -373,7 +383,7 @@
         produto: it.produto,
         horario: horaLocal(it.inicio),
         titular: mascararNome(r.cliente.nome),
-        passageiros: x.resultado.map(({ nome, aeronaveNome, pendente, motivo }) => ({ nome, aeronaveNome, pendente, motivo })),
+        passageiros: x.resultado.map(({ nome, aeronaveNome, pendente, motivo }, i) => ({ nome, aeronaveNome, pendente, motivo, formPendente: grupo.pax[i].formPendente })),
         rezdy: { gravado: false }
       };
     },
