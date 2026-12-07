@@ -135,3 +135,4 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
   #recibo hr { border: 0; border-top: 1px dashed #000; }
   #recibo .r-qr svg { width: 38mm; height: 38mm; }
 }
+.leitura-teste.bruta { font-size: .8rem; color: var(--suave); white-space: pre-wrap; word-break: break-all; }

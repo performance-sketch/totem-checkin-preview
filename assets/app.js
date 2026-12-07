@@ -1,6 +1,6 @@
 // Totem de check-in — fluxo: idioma → busca → reserva → (por passageiro) termo Jotform → balança → conclusão.
 import { TEXTOS } from './i18n.js';
-import { Balanca, Estabilizador, CFG_PADRAO } from './balanca.js';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS } from './balanca.js';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -300,6 +300,11 @@ function iniciarBalanca() {
   balanca?.parar();
   balanca = new Balanca(cfg);
   balanca.addEventListener('leitura', (e) => aoLer(e.detail));
+  balanca.addEventListener('bruta', (e) => {
+    if (telaAtual !== 'config') return;
+    const vis = e.detail.replace(/[ -]/g, (c) => `<${c.charCodeAt(0).toString(16).padStart(2, '0')}>`);
+    $('#leitura-bruta').textContent = `linha recebida: ${vis}`;
+  });
   balanca.addEventListener('status', (e) => {
     const d = e.detail;
     if (telaAtual === 'config') $('#leitura-teste').textContent = `status: ${d.status} ${d.detalhe || ''}`;
@@ -467,6 +472,14 @@ $('#form-config').addEventListener('submit', (e) => {
   iniciarBalanca();
   $('#config-msg').textContent = 'Salvo.';
   carregarServidor();
+});
+$('#modelo-balanca').innerHTML = '<option value="">— escolher —</option>' + Object.entries(MODELOS).map(([k, m]) => `<option value="${k}">${esc(m.nome)}</option>`).join('');
+$('#modelo-balanca').addEventListener('change', (e) => {
+  const m = MODELOS[e.target.value];
+  if (!m) return;
+  const f = $('#form-config');
+  for (const [k, v] of Object.entries(m)) if (f.elements[k]) f.elements[k].value = v;
+  $('#config-msg').textContent = 'Ajuste aplicado. Na balança: F1 → senha Tara, F1, F2, Tara → b 9600, PAr 1, trn ' + (m.comando ? '1' : '2') + '. Depois toque em Salvar e Testar leitura.';
 });
 $('#btn-porta').addEventListener('click', async () => {
   try { await Balanca.escolherPorta(); $('#config-msg').textContent = 'Porta autorizada. Salve com o modo "USB / serial".'; } catch (e) { $('#config-msg').textContent = e.message; }

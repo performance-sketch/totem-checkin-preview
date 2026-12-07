@@ -11,6 +11,15 @@ export const CFG_PADRAO = {
   ponteUrl: 'ws://localhost:8765',
 };
 
+// Ajustes prontos por modelo (aplicados na tela de configuração).
+// UPX Blue One (manual rev. 3): saída serial pelo USB; no menu da balança (F1, senha Tara-F1-F2-Tara)
+// usar b 9600, PAr 1 (8 bits sem paridade) e trn 2 (transmissão contínua). O manual não descreve o
+// formato da linha: confira em "Testar leitura" e ajuste o divisor se o peso vier sem vírgula.
+export const MODELOS = {
+  'upx-blue-one': { nome: 'UPX Blue One (USB, contínua)', modo: 'serial', baud: 9600, dataBits: 8, parity: 'none', stopBits: 1, comando: '', unidade: 'kg', divisor: 1 },
+  'upx-blue-one-demanda': { nome: 'UPX Blue One (USB, sob demanda trn 1)', modo: 'serial', baud: 9600, dataBits: 8, parity: 'none', stopBits: 1, comando: String.raw`\x05`, intervaloMs: 400, unidade: 'kg', divisor: 1 },
+};
+
 export function interpretarLinha(linha, cfg = CFG_PADRAO) {
   const t = String(linha).replace(/[\x00-\x08\x0e-\x1f]/g, ' ').trim();
   if (!t) return null;
@@ -32,7 +41,7 @@ export class Balanca extends EventTarget {
 
   _status(status, detalhe = '') { this.status = status; this.dispatchEvent(new CustomEvent('status', { detail: { status, detalhe } })); }
   _leitura(l) { if (!l) return; this.ultima = { ...l, em: Date.now() }; this.dispatchEvent(new CustomEvent('leitura', { detail: this.ultima })); }
-  _linhas(texto) { this._buf = (this._buf || '') + texto; const partes = this._buf.split(/[\r\n\x02\x03]+/); this._buf = partes.pop().slice(-200); partes.forEach((p) => this._leitura(interpretarLinha(p, this.cfg))); }
+  _linhas(texto) { this._buf = (this._buf || '') + texto; const partes = this._buf.split(/[\r\n\x02\x03]+/); this._buf = partes.pop().slice(-200); partes.forEach((p) => { if (p.trim()) this.dispatchEvent(new CustomEvent('bruta', { detail: p })); this._leitura(interpretarLinha(p, this.cfg)); }); }
 
   async iniciar() {
     this.parar(); this._ativo = true;

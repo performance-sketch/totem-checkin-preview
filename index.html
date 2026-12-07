@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612071623"></script>
+  <script src="assets/api-simulada.js?v=202612071627"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
-  <link rel="stylesheet" href="assets/app.css?v=202612071623">
+  <link rel="stylesheet" href="assets/app.css?v=202612071627">
   <script src="assets/vendor/qrcode.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612071623"></script>
+  <script type="module" src="assets/app.js?v=202612071627"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · tente "Maria Souza", "John Miller", telefone 21998765432</div>
@@ -135,6 +135,7 @@
           <label>Chave do totem (TOTEM_CHAVE do Netlify)<input name="chave" type="password" inputmode="text"></label>
         </fieldset>
         <fieldset><legend>Balança</legend>
+          <label>Modelo (preenche os campos abaixo)<select id="modelo-balanca"></select></label>
           <label>Modo
             <select name="modo">
               <option value="serial">USB / serial (Web Serial)</option>
@@ -163,6 +164,7 @@
             <button type="button" class="btn-sec" id="btn-testar">Testar leitura</button>
           </div>
           <pre class="leitura-teste" id="leitura-teste">—</pre>
+          <pre class="leitura-teste bruta" id="leitura-bruta">linha recebida: —</pre>
         </fieldset>
         <fieldset><legend>Totem</legend>
           <div class="linha">
