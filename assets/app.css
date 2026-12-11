@@ -124,17 +124,6 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .config .linha { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
 .leitura-teste { background: #000; color: #7ee2ab; padding: .8rem; border-radius: 10px; margin: 0; min-height: 2.4rem; font-size: 1.2rem; }
 
-/* comprovante impresso: só ele aparece na impressão (bobina 80 mm) */
-#recibo { display: none; }
-@media print {
-  @page { size: 80mm auto; margin: 3mm; }
-  body { background: #fff; overflow: visible; }
-  #app, #faixa-demo, #faixa-rede, .modal { display: none !important; }
-  #recibo { display: block; color: #000; font: 11pt/1.35 monospace; width: 72mm; }
-  #recibo .r-marca { font-weight: 700; font-size: 14pt; letter-spacing: .15em; }
-  #recibo hr { border: 0; border-top: 1px dashed #000; }
-  #recibo .r-qr svg { width: 38mm; height: 38mm; }
-}
 .leitura-teste.bruta { font-size: .8rem; color: var(--suave); white-space: pre-wrap; word-break: break-all; }
 
 /* tela inicial com câmera (check-in pelo celular → QR code) */
@@ -187,3 +176,53 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .pontos i.ok { background: var(--ok); }
 .pontos i.pulado { background: transparent; border: 2px solid var(--linha); }
 .linha-pax em { color: #ffd98c; font-style: normal; font-size: .9rem; }
+
+/* v4: confirmar pessoas, pesagem com câmera e foto, pulseiras */
+.cartao.reserva .seta { margin-left: auto; font-size: 2.4rem; color: var(--destaque); }
+.lista.pessoas { flex: none; max-height: 52vh; }
+.cartao.pessoa { font-size: 1.4rem; padding: 1.2rem 1.5rem; }
+.cartao.pessoa .pax-num { background: var(--destaque); color: #04121f; }
+.cartao.pessoa.feito .pax-num { background: var(--ok); color: #fff; }
+.acoes.grandes { gap: 1.4rem; margin-top: auto; }
+.acoes.grandes .btn-principal, .acoes.grandes .btn-sec { min-width: 16rem; min-height: 4.6rem; font-size: 1.4rem; justify-content: center; }
+.btn-nao { border-color: var(--perigo); color: #ffb3b3; }
+
+.pesagem-corpo { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 2rem; align-items: center; }
+.pesagem-corpo:has(.camera-pax[hidden]) { grid-template-columns: 1fr; }
+.pesagem-lado { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.1rem; }
+.camera-pax { width: 100%; aspect-ratio: 3 / 4; max-height: 62vh; justify-self: center; }
+.camera-pax video, #foto-tirada { width: 100%; height: 100%; object-fit: cover; }
+.camera-pax video { transform: scaleX(-1); }
+#foto-tirada { position: absolute; inset: 0; transform: scaleX(-1); animation: entra .3s ease-out; }
+.moldura-rosto { position: absolute; left: 22%; right: 22%; top: 8%; height: 46%; border: 4px dashed rgba(255,255,255,.55); border-radius: 50% 50% 46% 46%; pointer-events: none; }
+.selo-camera { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); background: rgba(4,10,18,.7); padding: .5rem 1.1rem; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+.selo-camera::before { content: "● "; color: var(--perigo); animation: pisca 1.2s steps(1) infinite; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.flash.on { animation: flash .45s ease-out; }
+@keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.aviso-foto { text-align: center; font-size: .85rem; }
+[data-tela=pesagem]:has(#simulador:not([hidden])) { padding-bottom: 5rem; }
+.camera-teste { width: 18rem; }
+.camera-teste video { width: 100%; height: 100%; object-fit: cover; }
+
+.retire { display: flex; gap: 1rem; align-items: center; background: var(--painel); border: 2px solid var(--destaque); border-radius: var(--raio); padding: 1rem 1.6rem; text-align: left; }
+.retire strong { display: block; font-size: 1.3rem; }
+.icone-pulseira { font-size: 2.6rem; animation: desce 1.6s ease-in-out infinite; }
+@keyframes desce { 50% { transform: translateY(6px); } }
+
+#pulseiras { display: none; }
+@media print {
+  html, body { background: #fff !important; overflow: visible; height: auto; }
+  #app, #faixa-demo, #faixa-rede, .modal { display: none !important; }
+  #pulseiras { display: block; }
+  .pulseira { position: relative; overflow: hidden; break-after: page; page-break-after: always; color: #000; }
+  .pulseira:last-child { break-after: auto; page-break-after: auto; }
+  .pulseira .faixa { position: absolute; transform-origin: top left; transform: rotate(90deg); display: flex; align-items: center; gap: 3mm; padding: 0 2mm; font-family: Arial, Helvetica, sans-serif; }
+  .p-qr svg { width: 100%; height: 100%; display: block; }
+  .p-qr { flex: none; }
+  .p-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .6mm; }
+  .p-nome { font-size: 13pt; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-linha { font-size: 7.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-alerta { background: #000; color: #fff; padding: 0 1mm; }
+  .p-marca { flex: none; font-size: 7pt; font-weight: 800; letter-spacing: .12em; text-align: right; line-height: 1.1; }
+}

@@ -387,6 +387,25 @@
         rezdy: { gravado: false }
       };
     },
+    // fotos da balança: ficam só neste navegador (as mais antigas saem para não lotar o armazenamento)
+    "POST foto": (c) => {
+      const k = `previa-foto/${hojeLocal()}/${c.orderNumber}:${Number(c.item)}:${Number(c.indice)}`;
+      const salvar = () => localStorage.setItem(k, String(c.foto || ""));
+      try {
+        salvar();
+      } catch {
+        Object.keys(localStorage).filter((x) => x.startsWith("previa-foto/")).sort().slice(0, 10).forEach((x) => localStorage.removeItem(x));
+        try {
+          salvar();
+        } catch {
+        }
+      }
+      return { ok: true };
+    },
+    "GET foto": (_c, url, headers) => {
+      if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
+      return { foto: localStorage.getItem(`previa-foto/${url.searchParams.get("data")}/${url.searchParams.get("id")}`) || null };
+    },
     "GET painel": (_c, url, headers) => {
       if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
       const data = url.searchParams.get("data") || hojeLocal();

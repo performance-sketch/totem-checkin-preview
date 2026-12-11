@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612071723"></script>
+  <script src="assets/api-simulada.js?v=202612111213"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
-  <link rel="stylesheet" href="assets/app.css?v=202612071723">
+  <link rel="stylesheet" href="assets/app.css?v=202612111213">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612071723"></script>
+  <script type="module" src="assets/app.js?v=202612111213"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · celular: celular.html</div>
@@ -30,6 +30,7 @@
       <p class="aviso" id="aviso-busca" hidden></p>
       <div class="teclado" id="teclado"></div>
       <button class="btn-principal" id="btn-buscar" data-t="buscar" disabled></button>
+      <div id="area-qr" hidden>
       <div class="ou"><span data-t="ou"></span></div>
       <div class="bloco-qr">
         <div class="camera">
@@ -43,13 +44,21 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
 
-    <!-- 2. Seleção e confirmação da reserva -->
+    <!-- 2a. Mais de uma reserva: escolher -->
     <section class="tela" data-tela="resultados">
       <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><h2 id="titulo-resultados"></h2></header>
       <div class="lista" id="lista-resultados"></div>
-      <button class="btn-principal" id="btn-confirmar-reserva" data-t="confirmarPesagem" disabled></button>
+    </section>
+
+    <!-- 2b. Confirmar as pessoas da reserva -->
+    <section class="tela" data-tela="pessoas">
+      <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><div><div class="progresso" id="pessoas-voo"></div><h2 data-t="saoEssasPessoas"></h2></div></header>
+      <div class="lista pessoas" id="lista-pessoas"></div>
+      <p class="sub" data-t="proximoPasso"></p>
+      <div class="acoes grandes"><button class="btn-sec btn-nao" id="btn-pessoas-nao" data-t="naoSao"></button><button class="btn-principal" id="btn-pessoas-sim" data-t="simSao"></button></div>
     </section>
 
     <!-- 4. Não encontrada -->
@@ -66,12 +75,23 @@
     <section class="tela" data-tela="pesagem">
       <header class="topo topo-pesagem"><button class="btn-voltar" id="btn-cancelar-pesagem" data-t="cancelar"></button><div><div class="progresso" id="peso-progresso"></div><h2><span data-t="agora"></span> <span id="peso-pax"></span></h2></div></header>
       <div class="pontos" id="peso-pontos"></div>
-      <div class="centro">
-        <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
-        <p class="sub grande" id="peso-msg"></p>
-        <p class="aviso" id="peso-aviso" hidden></p>
-        <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button><button class="btn-sec" id="btn-ausente" data-t="ausente"></button></div>
+      <div class="pesagem-corpo">
+        <div class="camera camera-pax" id="camera-pax">
+          <video id="video-pax" playsinline muted autoplay></video>
+          <div class="moldura-rosto"></div>
+          <img id="foto-tirada" alt="" hidden>
+          <div class="flash" id="flash"></div>
+          <p class="camera-msg" id="camera-pax-msg" hidden></p>
+          <span class="selo-camera" data-t="olheCamera"></span>
+        </div>
+        <div class="pesagem-lado">
+          <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
+          <p class="sub grande" id="peso-msg"></p>
+          <p class="aviso" id="peso-aviso" hidden></p>
+          <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button><button class="btn-sec" id="btn-ausente" data-t="ausente"></button></div>
+        </div>
       </div>
+      <p class="dica aviso-foto" data-t="avisoFoto"></p>
       <button class="btn-atendente" id="btn-atendente" data-t="atendente"></button>
       <div class="simulador" id="simulador" hidden>
         <span>Simulador:</span>
@@ -89,11 +109,10 @@
         <div class="icone grande ok">✓</div>
         <h1 data-t="pronto"></h1>
         <p class="sub" id="conc-voo"></p>
+        <div class="retire"><span class="icone-pulseira">🎟️</span><div><strong data-t="retirePulseiras"></strong><span class="dica" data-t="usePulseira"></span></div></div>
         <div class="lista estreita" id="conc-pax"></div>
-        <div class="qr" id="conc-qr"></div>
-        <p class="sub" data-t="mostreQr"></p>
         <p class="dica" data-t="aguardeChamada"></p>
-        <div class="acoes"><button class="btn-sec" id="btn-imprimir" data-t="imprimir"></button><button class="btn-principal" data-acao="inicio" data-t="fim"></button></div>
+        <div class="acoes"><button class="btn-sec" id="btn-imprimir" data-t="reimprimir"></button><button class="btn-principal" data-acao="inicio" data-t="fim"></button></div>
       </div>
     </section>
 
@@ -150,8 +169,24 @@
             <label>Inatividade (s)<input name="inatividadeSeg" type="number" min="20" max="300"></label>
             <label>Tempo até chamar atendente na pesagem (s)<input name="pesagemLimiteSeg" type="number" min="10" max="120"></label>
           </div>
-          <label class="aceite"><input type="checkbox" name="imprimir"> Imprimir comprovante automaticamente (abrir o Chrome com <code>--kiosk-printing</code>)</label>
           <label class="aceite"><input type="checkbox" name="mostrarPeso"> Mostrar o peso na tela durante a pesagem</label>
+          <label class="aceite"><input type="checkbox" name="lerQr"> Ler QR code (celular/voucher) na tela inicial</label>
+        </fieldset>
+        <fieldset><legend>Câmera (foto na pesagem)</legend>
+          <label class="aceite"><input type="checkbox" name="tirarFoto"> Tirar a foto do passageiro automaticamente quando o peso estabilizar</label>
+          <label>Câmera<select name="cameraId" id="lista-cameras"><option value="">padrão do computador</option></select></label>
+          <div class="linha"><button type="button" class="btn-sec" id="btn-testar-camera">Testar câmera</button></div>
+          <div class="camera camera-teste" id="camera-teste" hidden><video id="video-teste" playsinline muted autoplay></video></div>
+        </fieldset>
+        <fieldset><legend>Impressora de pulseiras (USB)</legend>
+          <label class="aceite"><input type="checkbox" name="imprimir"> Imprimir as pulseiras automaticamente no fim do check-in</label>
+          <div class="linha">
+            <label>Largura da pulseira (mm)<input name="pulseiraLargura" type="number" min="15" max="60"></label>
+            <label>Comprimento (mm)<input name="pulseiraComprimento" type="number" min="150" max="400"></label>
+            <label>Início da área de impressão (mm)<input name="pulseiraInicio" type="number" min="0" max="200"></label>
+          </div>
+          <div class="linha"><button type="button" class="btn-sec" id="btn-teste-pulseira">Imprimir pulseira de teste</button></div>
+          <p class="dica">A impressora é instalada no Windows com o driver do fabricante e definida como <b>impressora padrão</b>. Para imprimir sem a janela do Chrome, abra o totem com <code>--kiosk --kiosk-printing</code>.</p>
         </fieldset>
         <div class="linha"><button class="btn-principal" type="submit">Salvar</button><a class="btn-sec" href="painel.html" target="_blank">Painel da operação</a></div>
         <p class="dica" id="config-msg"></p>
@@ -176,7 +211,8 @@
     </div>
   </div>
 
-  <!-- Comprovante impresso (só aparece na impressão) -->
-  <div id="recibo" aria-hidden="true"></div>
+  <!-- Pulseiras (só aparecem na impressão) -->
+  <style id="estilo-pulseira"></style>
+  <div id="pulseiras" aria-hidden="true"></div>
 </body>
 </html>

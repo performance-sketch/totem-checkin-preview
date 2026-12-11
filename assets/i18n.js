@@ -1,6 +1,9 @@
 // Textos do totem em português, inglês e espanhol.
 export const TEXTOS = {
   pt: {
+    saoEssasPessoas: 'Estas são as pessoas da sua reserva?', proximoPasso: 'Em seguida, cada pessoa sobe na balança, uma de cada vez. A câmera tira uma foto na hora da pesagem.', naoSao: 'Não', simSao: 'Sim, são essas pessoas', naoSaoTitulo: 'Tudo bem! Confira os dados digitados ou procure o balcão.',
+    olheCamera: 'Olhe para a câmera', avisoFoto: 'Tiramos uma foto de cada passageiro para a identificação no embarque. Ela é usada só pela nossa equipe neste voo.', cameraOffFoto: 'Câmera indisponível: a pesagem continua sem foto.', pesoFotoOk: 'Peso e foto registrados!',
+    retirePulseiras: 'Retire suas pulseiras na impressora', usePulseira: 'Cada passageiro coloca a sua no pulso e mantém até o fim do voo.', reimprimir: 'Imprimir de novo',
     tituloBusca: 'Faça seu check-in', placeholderBusca: 'Código da reserva, telefone, passaporte ou nome e sobrenome', ou: 'ou', qrTitulo: 'Fez o check-in pelo celular?', qrTexto: 'Mostre o QR code para a câmera.', precisaSobrenome: 'Digite o nome e o sobrenome do titular da reserva.', confirmeReserva: 'Confirme sua reserva', escolhaConfirme: 'Toque na sua reserva e confirme', confirmarPesagem: 'Confirmar e iniciar a pesagem', progresso: (a, b) => `Passageiro ${a} de ${b}`, ausente: 'Passageiro ausente', confirmarAusente: (n) => `${n} não vai fazer o check-in agora? Ele poderá fazer depois, aqui ou no balcão.`, jaFeito: 'O check-in desta reserva já foi concluído.', jaFeitoDica: 'Se precisar de ajuda, procure o balcão.', termoPendente: 'Termo pendente: assine no balcão', cancelarPesagem: 'Cancelar o check-in e voltar ao início?',
     mostreQrCamera: 'Fez o check-in pelo celular? Suba na balança e mostre o QR code para a câmera.', passoBalanca: 'Suba na balança', passoQr: 'Mostre o QR code do celular para a câmera', semQr: 'Não tenho QR code — fazer o check-in aqui', cameraOff: 'Câmera indisponível. Use o botão abaixo.', lendoQr: 'QR code lido! Abrindo sua reserva…', qrInvalido: 'Não reconhecemos este QR code. Gere de novo no celular ou faça o check-in aqui.', qrOutroDia: 'Este QR code é de outro dia. Confira a data do seu voo.', agora: 'Agora:',
     bemVindo: 'Bem-vindo à Vertical Rio', faca: 'Faça seu check-in aqui', toque: 'Toque para começar', idioma: 'Escolha o idioma',
@@ -17,7 +20,7 @@ export const TEXTOS = {
     formTitulo: 'Confirme seus dados e assine o termo', formAguardando: 'Quando terminar, toque em Enviar no formulário.', jaEnviei: 'Já enviei',
     formNaoRecebido: 'Ainda não recebemos o formulário. Confira se tocou em Enviar.', formRecebido: 'Formulário recebido!',
     demoTermo: 'Termo de responsabilidade (demonstração)', demoTexto: 'Declaro que li as orientações de segurança, que as informações são verdadeiras e que sigo as instruções da tripulação durante todo o voo.', demoAceito: 'Li e aceito', confirmar: 'Confirmar',
-    pesagemTitulo: 'Suba na balança', pesagemInstr: 'Fique parado, com os pés no centro, até o sinal verde.', pesagemDescer: 'Por favor, desça da balança para o próximo passageiro.',
+    pesagemTitulo: 'Suba na balança', pesagemInstr: 'Suba na balança, olhe para a câmera e fique parado até o sinal verde.', pesagemDescer: 'Por favor, desça da balança para o próximo passageiro.',
     medindo: 'Medindo…', estabilizando: 'Fique parado…', pesoOk: 'Peso registrado!', balancaOff: 'A balança não está respondendo.', chamarAtendente: 'Chame um atendente, por favor.',
     pesarDeNovo: 'Pesar de novo', atendente: 'Atendente',
     pinTitulo: 'PIN do atendente', pesoManual: 'Peso informado pelo atendente (kg)', salvar: 'Salvar', cancelar: 'Cancelar', pinErrado: 'PIN incorreto',
@@ -28,6 +31,9 @@ export const TEXTOS = {
     erro: 'Algo deu errado', erroDica: 'Tente de novo. Se continuar, procure o balcão.', inicio: 'Início', semRede: 'Sem conexão com a internet.',
   },
   en: {
+    saoEssasPessoas: 'Are these the people on your booking?', proximoPasso: 'Next, each person steps on the scale, one at a time. The camera takes a photo during weighing.', naoSao: 'No', simSao: 'Yes, these are the people', naoSaoTitulo: 'No problem! Check what you typed or go to the front desk.',
+    olheCamera: 'Look at the camera', avisoFoto: 'We take a photo of each passenger for identification at boarding. It is used only by our team for this flight.', cameraOffFoto: 'Camera unavailable: weighing continues without a photo.', pesoFotoOk: 'Weight and photo recorded!',
+    retirePulseiras: 'Collect your wristbands from the printer', usePulseira: 'Each passenger wears their own until the end of the flight.', reimprimir: 'Print again',
     tituloBusca: 'Check in', placeholderBusca: 'Booking code, phone, passport or first and last name', ou: 'or', qrTitulo: 'Checked in on your phone?', qrTexto: 'Show the QR code to the camera.', precisaSobrenome: 'Type the first and last name of the lead guest.', confirmeReserva: 'Confirm your booking', escolhaConfirme: 'Tap your booking and confirm', confirmarPesagem: 'Confirm and start weighing', progresso: (a, b) => `Passenger ${a} of ${b}`, ausente: 'Passenger not here', confirmarAusente: (n) => `Skip ${n} for now? They can check in later, here or at the front desk.`, jaFeito: 'Check-in for this booking is already complete.', jaFeitoDica: 'If you need help, please go to the front desk.', termoPendente: 'Waiver pending: sign it at the front desk', cancelarPesagem: 'Cancel check-in and go back to the start?',
     mostreQrCamera: 'Checked in on your phone? Step on the scale and show the QR code to the camera.', passoBalanca: 'Step on the scale', passoQr: 'Show the QR code on your phone to the camera', semQr: 'No QR code — check in here', cameraOff: 'Camera unavailable. Use the button below.', lendoQr: 'QR code read! Opening your booking…', qrInvalido: 'We could not recognize this QR code. Create it again on your phone or check in here.', qrOutroDia: 'This QR code is for another day. Please check your flight date.', agora: 'Now:',
     bemVindo: 'Welcome to Vertical Rio', faca: 'Check in here', toque: 'Tap to start', idioma: 'Choose your language',
@@ -44,7 +50,7 @@ export const TEXTOS = {
     formTitulo: 'Confirm your details and sign the waiver', formAguardando: 'When you are done, tap Submit on the form.', jaEnviei: 'I have submitted',
     formNaoRecebido: 'We have not received the form yet. Make sure you tapped Submit.', formRecebido: 'Form received!',
     demoTermo: 'Liability waiver (demo)', demoTexto: 'I have read the safety briefing, the information I provided is true, and I will follow the crew’s instructions throughout the flight.', demoAceito: 'I have read and accept', confirmar: 'Confirm',
-    pesagemTitulo: 'Step on the scale', pesagemInstr: 'Stand still, feet centered, until the green signal.', pesagemDescer: 'Please step off the scale for the next passenger.',
+    pesagemTitulo: 'Step on the scale', pesagemInstr: 'Step on the scale, look at the camera and stand still until the green signal.', pesagemDescer: 'Please step off the scale for the next passenger.',
     medindo: 'Measuring…', estabilizando: 'Hold still…', pesoOk: 'Weight recorded!', balancaOff: 'The scale is not responding.', chamarAtendente: 'Please call a staff member.',
     pesarDeNovo: 'Weigh again', atendente: 'Staff',
     pinTitulo: 'Staff PIN', pesoManual: 'Weight entered by staff (kg)', salvar: 'Save', cancelar: 'Cancel', pinErrado: 'Wrong PIN',
@@ -55,6 +61,9 @@ export const TEXTOS = {
     erro: 'Something went wrong', erroDica: 'Please try again. If it persists, go to the front desk.', inicio: 'Home', semRede: 'No internet connection.',
   },
   es: {
+    saoEssasPessoas: '¿Son estas las personas de su reserva?', proximoPasso: 'Luego, cada persona sube a la balanza, una por vez. La cámara toma una foto durante el pesaje.', naoSao: 'No', simSao: 'Sí, son estas personas', naoSaoTitulo: '¡Está bien! Revise los datos o acuda al mostrador.',
+    olheCamera: 'Mire a la cámara', avisoFoto: 'Tomamos una foto de cada pasajero para la identificación en el embarque. Solo la usa nuestro equipo en este vuelo.', cameraOffFoto: 'Cámara no disponible: el pesaje continúa sin foto.', pesoFotoOk: '¡Peso y foto registrados!',
+    retirePulseiras: 'Retire sus pulseras en la impresora', usePulseira: 'Cada pasajero usa la suya hasta el final del vuelo.', reimprimir: 'Imprimir de nuevo',
     tituloBusca: 'Haga su check-in', placeholderBusca: 'Código de reserva, teléfono, pasaporte o nombre y apellido', ou: 'o', qrTitulo: '¿Hizo el check-in en el celular?', qrTexto: 'Muestre el código QR a la cámara.', precisaSobrenome: 'Escriba el nombre y el apellido del titular de la reserva.', confirmeReserva: 'Confirme su reserva', escolhaConfirme: 'Toque su reserva y confirme', confirmarPesagem: 'Confirmar e iniciar el pesaje', progresso: (a, b) => `Pasajero ${a} de ${b}`, ausente: 'Pasajero ausente', confirmarAusente: (n) => `¿${n} no hará el check-in ahora? Podrá hacerlo después, aquí o en el mostrador.`, jaFeito: 'El check-in de esta reserva ya está hecho.', jaFeitoDica: 'Si necesita ayuda, acuda al mostrador.', termoPendente: 'Formulario pendiente: fírmelo en el mostrador', cancelarPesagem: '¿Cancelar el check-in y volver al inicio?',
     mostreQrCamera: '¿Hizo el check-in en el celular? Suba a la balanza y muestre el código QR a la cámara.', passoBalanca: 'Suba a la balanza', passoQr: 'Muestre el código QR del celular a la cámara', semQr: 'No tengo código QR — hacer el check-in aquí', cameraOff: 'Cámara no disponible. Use el botón de abajo.', lendoQr: '¡Código QR leído! Abriendo su reserva…', qrInvalido: 'No reconocemos este código QR. Genérelo de nuevo en el celular o haga el check-in aquí.', qrOutroDia: 'Este código QR es de otro día. Verifique la fecha de su vuelo.', agora: 'Ahora:',
     bemVindo: 'Bienvenido a Vertical Rio', faca: 'Haga su check-in aquí', toque: 'Toque para comenzar', idioma: 'Elija el idioma',
@@ -71,7 +80,7 @@ export const TEXTOS = {
     formTitulo: 'Confirme sus datos y firme el formulario', formAguardando: 'Al terminar, toque Enviar en el formulario.', jaEnviei: 'Ya lo envié',
     formNaoRecebido: 'Aún no recibimos el formulario. Verifique que tocó Enviar.', formRecebido: '¡Formulario recibido!',
     demoTermo: 'Término de responsabilidad (demostración)', demoTexto: 'Declaro que leí las instrucciones de seguridad, que la información es verdadera y que seguiré las indicaciones de la tripulación durante todo el vuelo.', demoAceito: 'Leí y acepto', confirmar: 'Confirmar',
-    pesagemTitulo: 'Suba a la balanza', pesagemInstr: 'Quédese quieto, con los pies en el centro, hasta la señal verde.', pesagemDescer: 'Por favor, baje de la balanza para el próximo pasajero.',
+    pesagemTitulo: 'Suba a la balanza', pesagemInstr: 'Suba a la balanza, mire a la cámara y quédese quieto hasta la señal verde.', pesagemDescer: 'Por favor, baje de la balanza para el próximo pasajero.',
     medindo: 'Midiendo…', estabilizando: 'Quédese quieto…', pesoOk: '¡Peso registrado!', balancaOff: 'La balanza no responde.', chamarAtendente: 'Llame a un empleado, por favor.',
     pesarDeNovo: 'Pesar de nuevo', atendente: 'Empleado',
     pinTitulo: 'PIN del empleado', pesoManual: 'Peso informado por el empleado (kg)', salvar: 'Guardar', cancelar: 'Cancelar', pinErrado: 'PIN incorrecto',
