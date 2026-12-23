@@ -1,5 +1,5 @@
-import { montarFormulario } from './formulario.js?v=202612231536';
-import { criarAndamento } from './andamento.js?v=202612231536';
+import { montarFormulario } from './formulario.js?v=202612231601';
+import { criarAndamento } from './andamento.js?v=202612231601';
 
 // Check-in pelo celular: acha a reserva → cada passageiro preenche o formulário → QR code para o totem.
 const T = {

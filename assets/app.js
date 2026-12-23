@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231536';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231536';
-import { cantosValidos } from './visor.js?v=202612231536';
-import { montarFormulario } from './formulario.js?v=202612231536';
-import { USAR_RESERVAS } from './modo.js?v=202612231536';
-import { criarAndamento } from './andamento.js?v=202612231536';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231536';
+import { TEXTOS } from './i18n.js?v=202612231601';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231601';
+import { cantosValidos } from './visor.js?v=202612231601';
+import { montarFormulario } from './formulario.js?v=202612231601';
+import { USAR_RESERVAS } from './modo.js?v=202612231601';
+import { criarAndamento } from './andamento.js?v=202612231601';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231601';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -29,7 +29,7 @@ const salvarCfg = () => localStorage.setItem('totemCfg', JSON.stringify(cfg));
 let S;
 const novaSessao = () => ({ idioma: 'pt', termo: '', resultados: [], escolhida: null, reserva: null, pax: [], atual: null, pinManual: null });
 S = novaSessao();
-let servidor = { demo: false };
+let servidor = { demo: false, nuvem: /\.netlify\.app$/.test(location.hostname) };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -457,7 +457,7 @@ async function enviarSelfies(reserva, lista) {
 
 let balanca, balancaLigada = false;
 /** Celular ligado ao computador da balança: quem lê o visor é a câmera de lá (painel da equipe). O celular nunca abre a própria câmera para isso: manda ir à balança e mostra o andamento. */
-const balancaRemota = () => cfg.modo === 'camera' && noCelular();
+const balancaRemota = () => servidor.nuvem || (cfg.modo === 'camera' && noCelular());
 const PASSOS_PESO = ['passoCamera', 'passoSubiu', 'passoMedindo', 'passoPronto'];
 /** n = quantos passos já terminaram; o seguinte é o atual (−1: a câmera da balança não respondeu) */
 function pintarPassos(n) {
@@ -466,7 +466,7 @@ function pintarPassos(n) {
 async function esperarPeso(p) {
   const vale = () => telaAtual === 'pesagem' && S.atual === p && capturando;
   let falhas = 0, novo = true;
-  if (!servidor.estacao) { $('#peso-msg').textContent = ''; $('#peso-aviso').textContent = t('semEstacao'); $('#peso-aviso').hidden = false; return pintarPassos(-1); }
+  if (!servidor.estacao && !servidor.nuvem) { $('#peso-msg').textContent = ''; $('#peso-aviso').textContent = t('semEstacao'); $('#peso-aviso').hidden = false; return pintarPassos(-1); }
   while (vale()) {
     try {
       const d = await api('pesar', { orderNumber: S.reserva.orderNumber, item: S.reserva.item, indice: p.indice, nome: nomePax(p), novo });
@@ -482,7 +482,7 @@ async function esperarPeso(p) {
       $('#anel').style.setProperty('--p', `${Math.round((d.progresso || 0) * 100)}%`);
       $('#peso-msg').textContent = t({ medindo: 'estabilizando', descer: 'pesagemDescer', fila: 'filaBalanca' }[d.estado] || 'podePesarMsg');
     } catch { if (++falhas > 3 && vale()) balancaFalhou(); }
-    await new Promise((ok) => setTimeout(ok, 400));
+    await new Promise((ok) => setTimeout(ok, servidor.nuvem ? 1000 : 400));
   }
 }
 /** Celular e tablet só abrem uma câmera por vez: neles a da balança liga na pesagem e solta a câmera para a foto. */
@@ -674,7 +674,7 @@ function teclado(titulo, { mascara, validar }) {
 }
 const pedirPin = (titulo) => teclado(titulo, {
   mascara: true,
-  validar: async (v) => { try { await api('pin', { pin: v }); return v; } catch (e) { return false; } },
+  validar: async (v) => { try { return (await api('pin', { pin: v })).sessao || v; } catch (e) { return false; } },
 });
 const pedirNumero = (titulo) => teclado(titulo, { mascara: false, validar: async (v) => (Number(v) > 0 ? Number(v) : false) });
 

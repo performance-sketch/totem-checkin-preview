@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231536"></script>
+  <script src="assets/api-simulada.js?v=202612231601"></script>
   <meta charset="utf-8">
   <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'equipe');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -64,6 +64,7 @@
         <span class="msg" id="hora" style="margin-right:auto"></span><button id="csv">Baixar planilha</button>
       </div>
       <p class="aviso" id="aviso" hidden></p>
+      <p class="aviso" id="sem-leitor" hidden>Nenhum computador está lendo a balança agora. <button type="button" id="ligar-leitor" class="preto">Ler a balança neste computador</button></p>
       <div class="pesando" id="pesando" hidden>
         <section class="cartao-peso" id="cartao-peso"></section>
         <iframe id="leitor" title="Câmera da balança" allow="camera" hidden></iframe>
@@ -89,15 +90,16 @@
     $('#data').value = hoje();
     // no próprio totem a chave já está salva; em outro aparelho, digite-a (fica só nesta aba)
     const chaveSalva = (() => { try { return JSON.parse(localStorage.getItem('totemCfg') || '{}').chave || ''; } catch { return ''; } })();
-    let pin = '', dados = null, aba = 'lista', pedido = 0, estacao = false;
+    let nuvem = false, ritmo = 3000, pin = '', dados = null, aba = 'lista', pedido = 0, estacao = false;
     const cab = () => ({ 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value });
     if (!USAR_RESERVAS) { for (const s of ['.abas', '#totais', '#situacao', '#voo', '#agora']) $(s).hidden = true; $('#busca').placeholder = 'Nome, telefone ou documento'; }
-    fetch('/api/config').then((r) => r.json()).then((c) => { estacao = Boolean(c.estacao) && ['localhost', '127.0.0.1'].includes(location.hostname); $('#chave').hidden = !c.exigeChave || Boolean(chaveSalva); }).catch(() => {});
+    fetch('/api/config').then((r) => r.json()).then((c) => { nuvem = Boolean(c.nuvem); estacao = nuvem ? Boolean(localStorage.getItem('estacaoChave')) : Boolean(c.estacao) && ['localhost', '127.0.0.1'].includes(location.hostname); $('#ligar-leitor').hidden = !nuvem || estacao; $('#chave').hidden = !c.exigeChave || Boolean(chaveSalva); }).catch(() => {});
 
     async function carregar() {
       const n = ++pedido, r = await fetch(`/api/painel?data=${$('#data').value}${USAR_RESERVAS ? '' : '&reservas=nao'}`, { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } }).catch(() => null);
       const d = r ? await r.json().catch(() => ({})) : {};
       if (n !== pedido || !pin) return false; // mudou a data ou saiu enquanto carregava
+      if (r?.status === 401 && dados) return location.reload(); // a sessão de 12 h acabou: pede o PIN de novo
       if (!r?.ok) { if (dados) { $('#aviso').hidden = false; $('#aviso').textContent = `Não atualizou: ${d.erro || 'sem conexão'}. Os dados abaixo são os últimos recebidos.`; } else $('#erro').textContent = d.erro || 'Sem conexão. Tente de novo.'; return false; }
       dados = d; $('#entrar').hidden = true; $('#painel').hidden = false; $('#sair').hidden = false;
       if (!USAR_RESERVAS) { $('#pesando').hidden = $('#data').value !== hoje(); if (estacao && $('#leitor').hidden) { $('#leitor').hidden = false; $('#leitor').src = 'estacao.html?mini'; $('#pesando').classList.add('com-leitor'); } }
@@ -119,11 +121,13 @@
       if (eHoje && !r?.ok) return; // sem rede: mantém o último
       const resp = eHoje ? await r.json() : { agora: [] }, l = resp.agora;
       if (!USAR_RESERVAS) mostrarPesagem(resp);
+      const b = resp.balanca; ritmo = !nuvem ? (estacao ? 300 : 3000) : b?.pessoa && b.pessoa.estado !== 'peso' ? 1200 : l.length ? 4000 : 10_000; // parado, consulta pouco
+      if (nuvem) { const semCam = eHoje && !b?.ligada; if ($('#sem-leitor').hidden === semCam) $('#sem-leitor').hidden = !semCam; }
       const k = l.map((x) => `${x.id}${x.etapa}${x.nome}`).join();
       $('#agora').innerHTML = l.length ? `<h2>Fazendo o check-in agora</h2><div class="grade">${l.map((x) => { const n = ETAPAS.findIndex(([e]) => e === x.etapa); return `<div class="vivo"><strong>${esc(x.nome)}</strong><span class="cinza">${esc(junta(x.etapa === 'confirmando' ? 'Confirmando a reserva' : x.semReserva ? '' : `Passageiro ${x.numero} de ${x.total}`, x.horario, x.orderNumber, x.origem))}</span><ol class="etapas">${ETAPAS.map(([e, nome], i) => `<li class="${i < n || x.etapa === 'fim' ? 'ok' : i === n ? 'ja' : ''}"${i === n ? ' aria-current="step"' : ''}>${nome}</li>`).join('')}</ol></div>`; }).join('')}</div>` : '';
       if (k !== vivoAntes) { vivoAntes = k; carregar(); } // mudou de etapa: a lista também mudou
     }
-    (async function ciclo() { await acompanhar().catch(() => {}); setTimeout(ciclo, estacao ? 300 : 3000); })();
+    (async function ciclo() { await acompanhar().catch(() => {}); setTimeout(ciclo, dados ? ritmo : 1000); })();
 
     // ── quem está se pesando: peso ao vivo e o que a pessoa preencheu ──
     const paisNome = (c) => { try { return c ? new Intl.DisplayNames(['pt-BR'], { type: 'region' }).of(c) : ''; } catch { return c; } };
@@ -198,11 +202,20 @@
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), download: `passageiros-${dados.data}.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
     document.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-pressed', x === b)); desenhar(); }; });
-    $('#entrar').onsubmit = (e) => { e.preventDefault(); $('#erro').textContent = ''; pin = $('#pin').value; if (pin) carregar().then((ok) => ok && acompanhar()); };
+    $('#ligar-leitor').onclick = async () => {
+      const d = await fetch('/api/estacao-ligar', { method: 'POST', headers: cab(), body: '{}' }).then((r) => r.json()).catch(() => ({}));
+      if (!d.chave) { $('#aviso').hidden = false; $('#aviso').textContent = d.erro || 'Sem conexão. Tente de novo.'; return; }
+      localStorage.setItem('estacaoChave', d.chave); estacao = true; $('#ligar-leitor').hidden = true; carregar();
+    };
+    $('#entrar').onsubmit = async (e) => { e.preventDefault(); $('#erro').textContent = ''; pin = '';
+      const digitado = $('#pin').value; if (!digitado) return;
+      const r = await fetch('/api/pin', { method: 'POST', headers: { 'x-totem-chave': cab()['x-totem-chave'] }, body: JSON.stringify({ pin: digitado }) }).catch(() => null), d = r ? await r.json().catch(() => ({})) : {};
+      if (!r?.ok) { $('#erro').textContent = r?.status === 429 ? 'Muitas tentativas. Aguarde um minuto.' : d.erro || 'Sem conexão. Tente de novo.'; return; }
+      pin = d.sessao || digitado; $('#pin').value = ''; if (pin) carregar().then((ok) => ok && acompanhar()); };
     $('#sair').onclick = () => location.reload(); // some tudo da tela, inclusive o PIN
     $('#data').onchange = () => { if ($('#data').value) { naTela = null; carregar(); } };
     $('#busca').oninput = $('#situacao').onchange = $('#voo').onchange = desenhar;
-    setInterval(() => dados && carregar(), 30000);
+    setInterval(() => dados && !document.hidden && carregar(), 60000); // mudanças de etapa já atualizam na hora
   </script>
 </body>
 </html>
