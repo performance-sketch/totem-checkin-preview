@@ -1,6 +1,9 @@
+import { montarFormulario } from './formulario.js?v=202612231425';
+
 // Check-in pelo celular: acha a reserva → cada passageiro preenche o formulário → QR code para o totem.
 const T = {
   pt: {
+    semForm: 'O formulário está indisponível no momento. Preencha no balcão.',
     titulo: 'Check-in online', intro: 'Faça seu check-in agora e, no dia do voo, só falta a pesagem no totem.',
     passo1: 'Encontre sua reserva', passo2: 'Preencha o formulário de cada passageiro', passo3: 'Mostre o QR code no totem e suba na balança',
     campoTermo: 'Nº da reserva, telefone ou passaporte', dicaTermo: 'Está no e-mail de confirmação da reserva.', campoSobrenome: 'Sobrenome do titular ou de um passageiro',
@@ -8,15 +11,13 @@ const T = {
     escolha: 'Qual é a sua reserva?', instrPax: 'Cada passageiro precisa preencher o seu formulário. Você pode preencher por todos daqui.',
     passageiro: (n) => `Passageiro ${n}`, preencher: 'Preencher', preenchido: 'Formulário preenchido', pendenteForm: 'Formulário pendente', checkinFeito: 'Check-in concluído',
     gerarQr: 'Gerar meu QR code', outraReserva: 'Buscar outra reserva', voltar: '‹ Voltar',
-    demoTitulo: 'Dados e termo de responsabilidade', primeiroNome: 'Nome', sobrenome: 'Sobrenome',
-    demoTexto: 'Declaro que li as orientações de segurança, que as informações são verdadeiras e que sigo as instruções da tripulação durante todo o voo.', aceito: 'Li e aceito', enviar: 'Enviar',
-    aguardandoForm: 'Quando terminar, toque em Enviar no formulário.', formOk: 'Formulário recebido!',
     qrTitulo: 'Pronto! Falta só a pesagem.', qrVaParaTotem: 'Agora dirija-se ao totem para finalizar o seu check-in.',
     totem1: 'Suba na balança do totem', totem2: 'Mostre este QR code para a câmera', totem3: 'Pronto: o totem pesa e conclui o check-in',
     pendentes: (n) => `${n} passageiro(s) ainda sem formulário. Preencha antes ou faça no totem.`,
     baixar: 'Salvar imagem do QR code', voltarPax: 'Ver passageiros', voo: 'Voo', as: 'às', hoje: 'hoje', amanha: 'amanhã', erro: 'Algo deu errado. Tente de novo.',
   },
   en: {
+    semForm: 'The form is unavailable right now. Please fill it in at the front desk.',
     titulo: 'Online check-in', intro: 'Check in now; on the day of your flight, all that is left is weighing at the kiosk.',
     passo1: 'Find your booking', passo2: 'Fill in each passenger’s form', passo3: 'Show the QR code at the kiosk and step on the scale',
     campoTermo: 'Booking no., phone or passport', dicaTermo: 'You can find it in your booking confirmation e-mail.', campoSobrenome: 'Last name of the lead guest or a passenger',
@@ -24,15 +25,13 @@ const T = {
     escolha: 'Which booking is yours?', instrPax: 'Each passenger needs to fill in their own form. You can do it for everyone from here.',
     passageiro: (n) => `Passenger ${n}`, preencher: 'Fill in', preenchido: 'Form completed', pendenteForm: 'Form pending', checkinFeito: 'Checked in',
     gerarQr: 'Get my QR code', outraReserva: 'Find another booking', voltar: '‹ Back',
-    demoTitulo: 'Details and liability waiver', primeiroNome: 'First name', sobrenome: 'Last name',
-    demoTexto: 'I have read the safety briefing, the information I provided is true, and I will follow the crew’s instructions throughout the flight.', aceito: 'I have read and accept', enviar: 'Submit',
-    aguardandoForm: 'When you are done, tap Submit on the form.', formOk: 'Form received!',
     qrTitulo: 'All set! Only weighing is left.', qrVaParaTotem: 'Now go to the kiosk to complete your check-in.',
     totem1: 'Step on the kiosk scale', totem2: 'Show this QR code to the camera', totem3: 'Done: the kiosk weighs you and completes check-in',
     pendentes: (n) => `${n} passenger(s) still without a form. Fill it in first or do it at the kiosk.`,
     baixar: 'Save QR code image', voltarPax: 'See passengers', voo: 'Flight', as: 'at', hoje: 'today', amanha: 'tomorrow', erro: 'Something went wrong. Please try again.',
   },
   es: {
+    semForm: 'El formulario no está disponible ahora. Complételo en el mostrador.',
     titulo: 'Check-in en línea', intro: 'Haga su check-in ahora y, el día del vuelo, solo falta pesarse en el tótem.',
     passo1: 'Encuentre su reserva', passo2: 'Complete el formulario de cada pasajero', passo3: 'Muestre el código QR en el tótem y suba a la balanza',
     campoTermo: 'N.º de reserva, teléfono o pasaporte', dicaTermo: 'Está en el e-mail de confirmación de la reserva.', campoSobrenome: 'Apellido del titular o de un pasajero',
@@ -40,9 +39,6 @@ const T = {
     escolha: '¿Cuál es su reserva?', instrPax: 'Cada pasajero debe completar su formulario. Puede hacerlo por todos desde aquí.',
     passageiro: (n) => `Pasajero ${n}`, preencher: 'Completar', preenchido: 'Formulario completo', pendenteForm: 'Formulario pendiente', checkinFeito: 'Check-in hecho',
     gerarQr: 'Obtener mi código QR', outraReserva: 'Buscar otra reserva', voltar: '‹ Volver',
-    demoTitulo: 'Datos y término de responsabilidad', primeiroNome: 'Nombre', sobrenome: 'Apellido',
-    demoTexto: 'Declaro que leí las instrucciones de seguridad, que la información es verdadera y que seguiré las indicaciones de la tripulación durante todo el vuelo.', aceito: 'Leí y acepto', enviar: 'Enviar',
-    aguardandoForm: 'Al terminar, toque Enviar en el formulario.', formOk: '¡Formulario recibido!',
     qrTitulo: '¡Listo! Solo falta pesarse.', qrVaParaTotem: 'Ahora diríjase al tótem para finalizar su check-in.',
     totem1: 'Suba a la balanza del tótem', totem2: 'Muestre este código QR a la cámara', totem3: 'Listo: el tótem lo pesa y finaliza el check-in',
     pendentes: (n) => `${n} pasajero(s) aún sin formulario. Complételo antes o hágalo en el tótem.`,
@@ -68,7 +64,7 @@ async function api(rota, corpo) {
     method: corpo ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined,
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d.erro || `HTTP ${r.status}`); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(d.erro || `HTTP ${r.status}`); e.status = r.status; e.codigo = d.codigo; throw e; }
   return d;
 }
 
@@ -138,48 +134,21 @@ $('#btn-qr').addEventListener('click', () => ir('qr'));
 $('#btn-outra').addEventListener('click', () => { S.acesso = null; S.reserva = null; guardar(); ir('buscar'); });
 
 // ── 3. formulário ──
-let poll;
+let formulario;
 function abrirForm(p) {
-  S.atual = { ...p, sessao: uid() };
-  $('#form-quem').textContent = nomePax(p);
-  $('#form-status').textContent = '';
-  const jf = servidor.jotform;
-  if (jf.ativo) {
-    const dados = { primeiroNome: p.primeiroNome, sobrenome: p.sobrenome, nome: nomePax(p), orderNumber: S.reserva.orderNumber, produto: S.reserva.produto, horario: S.reserva.horario, passageiro: String(p.indice + 1), sessao: S.atual.sessao, idioma: S.idioma };
-    const url = new URL(jf.url);
-    for (const [campo, chave] of Object.entries(jf.prefill || {})) if (dados[chave]) url.searchParams.set(campo, dados[chave]);
-    if (jf.paramIdioma) url.searchParams.set(jf.paramIdioma, S.idioma);
-    $('#iframe-form').src = url.toString();
-    $('#iframe-form').hidden = false; $('#form-demo').hidden = true;
-    $('#form-status').textContent = t('aguardandoForm');
-    poll = setInterval(conferirForm, 4000);
-  } else {
-    const f = $('#form-demo'); f.reset();
-    f.elements.primeiroNome.value = p.primeiroNome; f.elements.sobrenome.value = p.sobrenome;
-    $('#iframe-form').hidden = true; f.hidden = false;
-  }
+  if (!servidor.demo && !servidor.jotform?.ativo) { $('#aviso-form').textContent = t('semForm'); $('#aviso-form').hidden = false; return; }
   ir('form');
+  formulario = montarFormulario($('#formulario'), {
+    idioma: S.idioma, pax: p, aoSair: () => ir('passageiros'),
+    async enviar(dados) {
+      const d = await api('celular-form', { acesso: S.acesso, indice: p.indice, dados });
+      if (d.acesso) { S.acesso = d.acesso; guardar(); } // (prévia estática: o código muda a cada formulário)
+      S.reserva = { ...d.reserva, acesso: S.acesso };
+      ir(S.reserva.passageiros.every((q) => q.formOk || q.feito) ? 'qr' : 'passageiros');
+    },
+  });
 }
-function sairForm() { clearInterval(poll); $('#iframe-form').src = 'about:blank'; }
-$('#form-voltar').addEventListener('click', () => ir('passageiros'));
-
-async function conferirForm(extra = {}) {
-  try {
-    const d = await api('celular-form', { acesso: S.acesso, indice: S.atual.indice, sessao: S.atual.sessao, ...extra });
-    if (!d.enviado) return;
-    clearInterval(poll);
-    if (d.acesso) { S.acesso = d.acesso; guardar(); } // (prévia estática: o código muda a cada formulário)
-    S.reserva = { ...d.reserva, acesso: S.acesso };
-    $('#form-status').textContent = t('formOk');
-    setTimeout(() => ir(S.reserva.passageiros.every((p) => p.formOk || p.feito) ? 'qr' : 'passageiros'), 800);
-  } catch (e) { if (extra.aceite) $('#form-status').textContent = t('erro'); }
-}
-$('#form-demo').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const f = e.target.elements;
-  conferirForm({ aceite: f.aceite.checked, primeiroNome: f.primeiroNome.value.trim(), sobrenome: f.sobrenome.value.trim() });
-});
-window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.tipo === 'jotform-enviado') conferirForm(); });
+function sairForm() { formulario?.fechar(); formulario = null; }
 
 // ── 4. QR code ──
 let qrAtual;

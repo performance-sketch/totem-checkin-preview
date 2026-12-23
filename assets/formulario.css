@@ -1,0 +1,25 @@
+/* formulário do passageiro (celular e totem) */
+.f-form { width: min(860px, 100%); margin: 0 auto; padding: 18px 18px 48px; display: flex; flex-direction: column; gap: 18px; font-size: 17px; line-height: 1.45; user-select: text; }
+.f-form [hidden] { display: none !important; }
+.f-form section { display: flex; flex-direction: column; gap: 18px; }
+.f-topo { display: flex; justify-content: space-between; align-items: center; } .f-num { color: #666; }
+.f-voltar { background: none; min-height: 44px; padding: 0 12px 0 0; font-size: 17px; }
+.f-progresso { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .f-progresso i { height: 4px; border-radius: 2px; background: #dcdcdc; } .f-progresso i.f-feito { background: #0a0a0a; }
+.f-form h2 { font-size: 28px; line-height: 1.2; margin: 0; outline: none; } .f-texto { margin: 0; color: #444; }
+.f-form fieldset { border: 0; border-top: 1px solid #dcdcdc; margin: 0; padding: 16px 0 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; } .f-form legend { padding: 0 10px 0 0; font-weight: 700; }
+.f-form fieldset.f-tel { display: grid; grid-template-columns: minmax(0, 134px) minmax(0, 1fr); gap: 14px; }
+.f-dupla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; } .f-tripla { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+.f-campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; min-width: 0; } .f-campo b { font-weight: 400; color: #666; } .f-form small { color: #666; font-weight: 400; font-size: 14px; }
+.f-campo input, .f-campo select { font: inherit; font-weight: 400; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid #8a8a8a; border-radius: 10px; background: #fff; color: #0a0a0a; appearance: auto; }
+.f-form :is(input, select, button, canvas, a, .f-termo):focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+.ruim input, .ruim select, .ruim canvas, .ruim .f-quadro { border-color: #b3261e; border-width: 2px; } .f-erro { color: #b3261e; font-style: normal; font-weight: 600; font-size: 14px; }
+.f-termo { max-height: 250px; overflow-y: auto; border: 1px solid #dcdcdc; border-radius: 12px; padding: 4px 18px; background: #f7f7f7; font-size: 16px; } .f-termo a { color: inherit; font-weight: 700; }
+.f-foto-grade { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; } .f-bloco { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.f-bloco canvas { width: 100%; aspect-ratio: 900 / 330; border: 1px solid #8a8a8a; border-radius: 12px; background: #fff; touch-action: none; }
+.f-quadro { width: 100%; aspect-ratio: 4 / 3; border: 1px solid #8a8a8a; border-radius: 12px; background: #f4f4f4; overflow: hidden; } .f-quadro video, .f-quadro img { width: 100%; height: 100%; object-fit: cover; display: block; } .f-quadro video { transform: scaleX(-1); }
+.f-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.f-sec { min-height: 46px; padding: 10px 18px; border: 1px solid #0a0a0a; border-radius: 10px; background: #fff; color: #0a0a0a; font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; cursor: pointer; } .f-arquivo input { position: absolute; width: 1px; height: 1px; opacity: 0; } .f-arquivo:focus-within { outline: 3px solid #0a0a0a; }
+.f-principal { min-height: 58px; border-radius: 12px; background: #0a0a0a; color: #fff; font-weight: 700; font-size: 19px; } .f-principal:disabled { opacity: .5; }
+.f-geral { margin: 0; padding: 12px 14px; border: 2px solid #b3261e; border-radius: 10px; font-weight: 600; }
+@media (max-width: 620px) { .f-form { padding: 10px 16px 32px; gap: 16px; } .f-form h2 { font-size: 24px; } .f-termo { max-height: 45vh; padding: 2px 14px; } .f-botoes, .f-botoes > *, .f-limpar { width: 100%; justify-content: center; } .f-dupla, .f-tripla, .f-foto-grade { grid-template-columns: 1fr; } .f-form fieldset.f-tel { grid-template-columns: minmax(0, 134px) minmax(0, 1fr); } }
+@media (max-width: 380px) { .f-form fieldset.f-tel { grid-template-columns: 1fr; } }

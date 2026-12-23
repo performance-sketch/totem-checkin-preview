@@ -4,9 +4,10 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231411';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231411';
-import { cantosValidos } from './visor.js?v=202612231411';
+import { TEXTOS } from './i18n.js?v=202612231425';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231425';
+import { cantosValidos } from './visor.js?v=202612231425';
+import { montarFormulario } from './formulario.js?v=202612231425';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -97,6 +98,7 @@ function limiteInatividade() {
   if (telaAtual === 'inicio') return S.termo ? cfg.inatividadeSeg : 0; // só se alguém começou a digitar
   if (telaAtual === 'concluido') return 30;
   if (telaAtual === 'pesagem') return Math.max(cfg.inatividadeSeg, 90);
+  if (telaAtual === 'form') return Math.max(cfg.inatividadeSeg, 150); // ler o termo leva tempo
   return cfg.inatividadeSeg;
 }
 function reiniciarInatividade() {
@@ -298,8 +300,26 @@ aoEntrar.pessoas = () => {
     <div class="cartao pessoa ${p.feito ? 'feito' : ''}">
       <span class="pax-num">${p.feito ? '✓' : i + 1}</span>
       <div class="pax-nome"><strong>${esc(nomeCurto(p) || t('passageiro', i + 1))}</strong>${p.feito ? `<span><span class="chip ok">${esc(t('feito'))}</span></span>` : ''}</div>
+      ${p.formOk ? `<span class="chip ok">✓ ${esc(t('formRecebido'))}</span>` : !p.feito && (servidor.demo || servidor.jotform?.ativo) ? `<button class="btn-mini" data-form="${i}">${esc(t('preencherForm'))}</button>` : ''}
     </div>`).join('');
+  $$('#lista-pessoas [data-form]').forEach((b) => b.addEventListener('click', () => { S.formDe = Number(b.dataset.form); ir('form'); }));
 };
+
+// formulário no próprio totem, para quem não preencheu no celular
+let formulario;
+aoEntrar.form = () => {
+  const sessao = S, r = S.resultados[S.escolhida], p = r.passageiros[S.formDe];
+  formulario = montarFormulario($('#formulario'), {
+    idioma: S.idioma, pax: p, totem: true, aoSair: () => ir('pessoas'),
+    evitarCamera: () => (cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0]?.getSettings().deviceId : ''),
+    async enviar(dados) {
+      const d = await api('totem-form', { orderNumber: r.orderNumber, item: r.item, indice: p.indice, dados });
+      if (S !== sessao || telaAtual !== 'form') return; // voltou ao início enquanto enviava
+      S.resultados[S.escolhida] = d.reserva; ir('pessoas');
+    },
+  });
+};
+aoSair.form = () => { formulario?.fechar(); formulario = null; };
 $('#btn-pessoas-sim').addEventListener('click', () => iniciarPesagem(S.resultados[S.escolhida]));
 $('#btn-pessoas-nao').addEventListener('click', () => { $('#nada-titulo').textContent = t('naoSaoTitulo'); ir('nada'); });
 

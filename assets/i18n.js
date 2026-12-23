@@ -1,6 +1,7 @@
 // Textos do totem em português, inglês e espanhol.
 export const TEXTOS = {
   pt: {
+    preencherForm: 'Preencher formulário',
     saoEssasPessoas: 'Estas são as pessoas da sua reserva?', proximoPasso: 'Em seguida, cada pessoa sobe na balança, uma de cada vez.', naoSao: 'Não', simSao: 'Sim, são essas pessoas', naoSaoTitulo: 'Tudo bem! Confira os dados digitados ou procure o balcão.',
     visorBalanca: 'Visor da balança', visorEnquadre: 'Procurando os números… aponte a câmera para o visor da balança', visorAbrindo: 'Abrindo a câmera…', visorSemCamera: 'Câmera indisponível: permita o acesso no navegador e confira o cabo.',
     retirePulseiras: 'Retire suas pulseiras na impressora', usePulseira: 'Cada passageiro coloca a sua no pulso e mantém até o fim do voo.', reimprimir: 'Imprimir de novo',
@@ -31,6 +32,7 @@ export const TEXTOS = {
     erro: 'Algo deu errado', erroDica: 'Tente de novo. Se continuar, procure o balcão.', inicio: 'Início', semRede: 'Sem conexão com a internet.',
   },
   en: {
+    preencherForm: 'Fill in the form',
     saoEssasPessoas: 'Are these the people on your booking?', proximoPasso: 'Next, each person steps on the scale, one at a time.', naoSao: 'No', simSao: 'Yes, these are the people', naoSaoTitulo: 'No problem! Check what you typed or go to the front desk.',
     visorBalanca: 'Scale display', visorEnquadre: 'Looking for the digits… point the camera at the scale display', visorAbrindo: 'Opening the camera…', visorSemCamera: 'Camera unavailable: allow access in the browser and check the cable.',
     retirePulseiras: 'Collect your wristbands from the printer', usePulseira: 'Each passenger wears their own until the end of the flight.', reimprimir: 'Print again',
@@ -61,6 +63,7 @@ export const TEXTOS = {
     erro: 'Something went wrong', erroDica: 'Please try again. If it persists, go to the front desk.', inicio: 'Home', semRede: 'No internet connection.',
   },
   es: {
+    preencherForm: 'Completar formulario',
     saoEssasPessoas: '¿Son estas las personas de su reserva?', proximoPasso: 'Luego, cada persona sube a la balanza, una por vez.', naoSao: 'No', simSao: 'Sí, son estas personas', naoSaoTitulo: '¡Está bien! Revise los datos o acuda al mostrador.',
     visorBalanca: 'Visor de la balanza', visorEnquadre: 'Buscando los números… apunte la cámara al visor de la balanza', visorAbrindo: 'Abriendo la cámara…', visorSemCamera: 'Cámara no disponible: permita el acceso en el navegador y revise el cable.',
     retirePulseiras: 'Retire sus pulseras en la impresora', usePulseira: 'Cada pasajero usa la suya hasta el final del vuelo.', reimprimir: 'Imprimir de nuevo',

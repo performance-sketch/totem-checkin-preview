@@ -4,6 +4,13 @@
 
   // netlify/functions/_lib/util.mjs
   var env = (k, padrao = "") => (define_process_env_default[k] ?? "").trim() || padrao;
+  var ErroHttp = class extends Error {
+    constructor(status, codigo, mensagem) {
+      super(mensagem || codigo);
+      this.status = status;
+      this.codigo = codigo;
+    }
+  };
   function normTexto(s) {
     return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
@@ -223,6 +230,55 @@
     };
   }
 
+  // netlify/functions/_lib/jotform.mjs
+  var LIMITES = {
+    primeiroNome: 40,
+    sobrenome: 60,
+    passaporte: 30,
+    telPais: 5,
+    telefone: 20,
+    email: 120,
+    instagram: 60,
+    nascimento: 10,
+    rua: 120,
+    complemento: 80,
+    cidade: 80,
+    estado: 60,
+    cep: 16,
+    pais: 2,
+    emNome: 100,
+    emTelPais: 5,
+    emTelefone: 20,
+    emRelacao: 60
+  };
+  var OPCIONAIS = /* @__PURE__ */ new Set(["instagram", "complemento"]);
+  function validarFormulario(bruto, agora = /* @__PURE__ */ new Date()) {
+    const falha = (campo2) => {
+      throw new ErroHttp(400, `CAMPO_${campo2}`, "Confira os dados do formul\xE1rio");
+    };
+    const d = {};
+    for (const [campo2, max] of Object.entries(LIMITES)) {
+      const v = String(bruto?.[campo2] ?? "").replace(/[\x00-\x1f\x7f]/g, " ").trim();
+      if (v.length > max || !v && !OPCIONAIS.has(campo2)) falha(campo2);
+      d[campo2] = v;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) falha("email");
+    for (const [p2, t] of [["telPais", "telefone"], ["emTelPais", "emTelefone"]]) {
+      if (!/^\+?\d{1,4}$/.test(d[p2])) falha(p2);
+      const n = d[t].replace(/\D/g, "").length;
+      if (n < 6 || n > 15) falha(t);
+    }
+    if (!/^[A-Z]{2}$/.test(d.pais)) falha("pais");
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.nascimento), dia = m && /* @__PURE__ */ new Date(`${d.nascimento}T12:00:00Z`);
+    if (!m || Number.isNaN(dia.getTime()) || dia.toISOString().slice(0, 10) !== d.nascimento || dia > agora || Number(m[1]) < 1900) falha("nascimento");
+    for (const [campo2, re, max] of [["assinatura", /^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 2e5], ["foto", /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 4e5]]) {
+      const v = String(bruto?.[campo2] ?? "");
+      if (v.length < 200 || v.length > max || !re.test(v)) falha(campo2);
+      d[campo2] = v;
+    }
+    return d;
+  }
+
   // netlify/functions/_lib/consolidado.mjs
   function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, sessoes = [] }) {
     const lugar = /* @__PURE__ */ new Map();
@@ -415,13 +471,18 @@
       const { r, it } = itemDe(t.orderNumber, t.item, t.data);
       return montar(r, it, t.data);
     },
+    // a prévia não tem servidor: confere os campos e descarta tudo, menos o nome (nada vai ao Jotform)
     "POST celular-form": (c) => {
       const t = lerToken(c.acesso);
-      const { r, it } = itemDe(t.orderNumber, t.item, t.data);
-      if (!c.aceite) throw new Erro(400, "Aceite o termo");
-      marcarForms(t.data, r.orderNumber, it.indice, [Number(c.indice)], { [c.indice]: { primeiroNome: c.primeiroNome, sobrenome: c.sobrenome } });
+      const { r, it } = itemDe(t.orderNumber, t.item, t.data), d = validarFormulario(c.dados);
+      marcarForms(t.data, r.orderNumber, it.indice, [Number(c.indice)], { [c.indice]: { primeiroNome: d.primeiroNome, sobrenome: d.sobrenome } });
       const m = montar(r, it, t.data);
       return { enviado: true, reserva: m, acesso: token(r.orderNumber, it.indice, t.data, m.passageiros.filter((p2) => p2.formOk).map((p2) => p2.indice)) };
+    },
+    "POST totem-form": (c) => {
+      const data = hojeLocal(), { r, it } = itemDe(c.orderNumber, Number(c.item), data), d = validarFormulario(c.dados);
+      marcarForms(data, r.orderNumber, it.indice, [Number(c.indice)], { [c.indice]: { primeiroNome: d.primeiroNome, sobrenome: d.sobrenome } });
+      return { enviado: true, reserva: montar(r, it, data) };
     },
     "POST totem-qr": (c) => {
       const t = lerToken(c.token);
@@ -440,7 +501,6 @@
       if (c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
       return { ok: true };
     },
-    "POST jotform-status": () => ({ enviado: false, demo: true }),
     "POST checkin": (c) => {
       const data = hojeLocal();
       const db = ler();

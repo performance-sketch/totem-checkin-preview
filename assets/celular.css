@@ -38,14 +38,7 @@ input:not([type=checkbox]) { font: inherit; font-size: 18px; padding: 14px; bord
 .cartao-voo strong { display: block; font-size: 18px; }
 .cartao-voo span { color: var(--suave); }
 .tela-form { position: fixed; inset: 0; background: var(--fundo); z-index: 10; padding: 0; gap: 0; }
-.topo-form { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
-#iframe-form { flex: 1; width: 100%; border: 0; background: #fff; }
-.form-demo { padding: 20px 18px; overflow-y: auto; }
-.termo { background: var(--painel); padding: 14px; border-radius: 12px; color: var(--suave); margin: 0; }
-.aceite { flex-direction: row; align-items: center; font-weight: 500; }
-.aceite input { width: 24px; height: 24px; }
-.status-form { margin: 0; padding: 10px 14px; color: var(--suave); text-align: center; font-size: 14px; }
-.status-form:empty { display: none; }
+#formulario { flex: 1; overflow-y: auto; }
 .ok { width: 64px; height: 64px; border-radius: 50%; background: var(--ok); display: grid; place-items: center; font-size: 34px; color: #fff; align-self: center; }
 [data-tela=qr] { text-align: center; }
 [data-tela=qr] .passos { text-align: left; }

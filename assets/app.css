@@ -79,6 +79,8 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .chip.ok { background: #e6f4ec; color: #146c3a; }
 
 /* formulário */
+.tela[data-tela=form] { padding: 0; }
+.btn-mini { flex: none; min-height: 3rem; font-size: 1.05rem; }
 .form-moldura { flex: 1; background: #fff; border-radius: var(--raio); overflow: hidden; position: relative; }
 #iframe-form { width: 100%; height: 100%; border: 0; }
 .form-demo { position: absolute; inset: 0; color: #0a0a0a; padding: 2.5rem; display: flex; flex-direction: column; gap: 1.2rem; font-size: 1.2rem; }
@@ -242,6 +244,46 @@ body:has(#faixa-demo:not([hidden])) #app { padding-top: 1.5rem; }
   [data-tela=inicio] .btn-principal { min-height: 3.4rem; padding: .6rem; }
   .marca { height: 2.6rem; }
   .anel { width: 13rem; height: 13rem; } .anel-in { width: 11.2rem; height: 11.2rem; }
+}
+
+/* smartphone em pé */
+@media (max-width: 620px) {
+  .tela { padding: 1.1rem 1rem max(1.1rem, env(safe-area-inset-bottom)); }
+  h1, [data-tela=inicio] h1 { font-size: 1.7rem; } h2 { font-size: 1.3rem; }
+  .sub.grande { font-size: 1.25rem; }
+  .inicio-topo { margin: -1.1rem -1rem 0; padding: .7rem 1rem; gap: .8rem; }
+  .marca { height: 2.3rem; }
+  .idiomas-mini { gap: .1rem; padding: .25rem; } .idiomas-mini .btn-idioma { padding: .5rem .75rem; min-height: 2.5rem; font-size: .95rem; }
+  .campo { padding: .7rem .9rem; font-size: 1.4rem; } .campo .placeholder { font-size: 1rem; line-height: 1.3; }
+  .teclado, .tecla-linha { gap: .3rem; }
+  .tecla { min-width: 0; padding: 0; font-size: 1.2rem; border-radius: 9px; } [data-tela=inicio] .tecla { min-height: 3.1rem; } .tecla.larga { font-size: 1rem; }
+  [data-tela=inicio] .tecla-linha:last-child .tecla:not(.larga) { flex: 2; font-size: 1rem; }
+  .teclado.numerico .tecla { min-height: 3.6rem; font-size: 1.5rem; }
+  .btn-principal { padding: .9rem 1.4rem; min-height: 3.5rem; font-size: 1.15rem; }
+  .bloco-qr { flex-direction: column; align-items: stretch; } .bloco-qr .camera { width: 100%; }
+  .topo { gap: .3rem 1rem; flex-wrap: wrap; } .topo .btn-voltar { flex-basis: 100%; text-align: left; min-height: 2.75rem; }
+  .cartao { gap: .8rem; padding: .9rem 1rem; } .cartao-hora { min-width: 0; font-size: 1.5rem; }
+  .lista.pessoas { max-height: none; overflow: visible; }
+  .cartao.pessoa { flex-wrap: wrap; font-size: 1.2rem; padding: .9rem 1rem; } .cartao.pessoa .pax-nome { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .cartao.pessoa .btn-mini { flex: 1 1 100%; } .cartao.pessoa > .chip { margin: 0; }
+  .acoes.grandes { flex-direction: column-reverse; gap: .7rem; } .acoes.grandes > * { flex: none; width: 100%; min-height: 3.6rem !important; font-size: 1.15rem !important; }
+  .pesagem-corpo { flex: none; } .visor-pax canvas { max-height: 26vh; }
+  .anel { width: 9.5rem; height: 9.5rem; } .anel-in { width: 8rem; height: 8rem; } #peso-icone { font-size: 3rem; }
+  .btn-atendente { position: static; align-self: center; margin-top: auto; min-height: 2.75rem; }
+  .retire { padding: 1rem; } .retire strong { font-size: 1.15rem; }
+  .icone.ok { width: 4.5rem; height: 4.5rem; font-size: 2.6rem; }
+  .caixa { padding: 1.4rem 1.2rem; }
+}
+/* smartphone deitado */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tela { padding: .9rem max(1rem, env(safe-area-inset-right)) .9rem max(1rem, env(safe-area-inset-left)); gap: .7rem; }
+  .inicio-topo { margin: -.9rem -1rem 0; padding: .4rem 1rem; } .marca { height: 2rem; }
+  .idiomas-mini .btn-idioma { padding: .4rem 1rem; min-height: 2.4rem; }
+  .teclado, .tecla-linha { gap: .3rem; } [data-tela=inicio] .tecla { min-height: 2.6rem; font-size: 1.15rem; }
+  .visor-pax canvas { max-height: 45vh; }
+  .anel { width: 8rem; height: 8rem; } .anel-in { width: 6.8rem; height: 6.8rem; } #peso-icone { font-size: 2.4rem; }
+  .acoes.grandes .btn-principal, .acoes.grandes .btn-sec { min-height: 3.2rem; font-size: 1.1rem; }
+  .btn-atendente { position: static; align-self: flex-end; }
 }
 
 #pulseiras { display: none; }
