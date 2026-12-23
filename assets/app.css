@@ -324,3 +324,4 @@ input.campo { width: 100%; font-family: inherit; letter-spacing: 0; -webkit-user
   .p-peso small { font-size: 7pt; margin-left: .5mm; }
   .p-marca { flex: none; font-size: 7pt; font-weight: 800; letter-spacing: .12em; text-align: right; line-height: 1.1; }
 }
+.em-branco .f-voltar { visibility: hidden; }

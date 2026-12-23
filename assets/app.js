@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231505';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231505';
-import { cantosValidos } from './visor.js?v=202612231505';
-import { montarFormulario } from './formulario.js?v=202612231505';
-import { USAR_RESERVAS } from './modo.js?v=202612231505';
-import { criarAndamento } from './andamento.js?v=202612231505';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231505';
+import { TEXTOS } from './i18n.js?v=202612231516';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231516';
+import { cantosValidos } from './visor.js?v=202612231516';
+import { montarFormulario } from './formulario.js?v=202612231516';
+import { USAR_RESERVAS } from './modo.js?v=202612231516';
+import { criarAndamento } from './andamento.js?v=202612231516';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231516';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -82,7 +82,7 @@ function ir(tela) {
 function reiniciarTudo() {
   fecharModais();
   S = novaSessao();
-  try { sessionStorage.clear(); sessionStorage.setItem('vrTela', 'totem.html'); } catch {}
+  try { sessionStorage.clear(); } catch {}
   ir('inicio');
 }
 
@@ -122,7 +122,7 @@ function limiteInatividade() {
 function reiniciarInatividade() {
   clearTimeout(timerInat);
   const seg = Number(limiteInatividade());
-  if (!seg) return;
+  if (!seg || (telaAtual === 'pesagem' && balancaRemota())) return; // esperando a vez na balança, sem tocar na tela
   timerInat = setTimeout(() => {
     if (telaAtual === 'concluido') return reiniciarTudo();
     let resta = 10;
@@ -347,13 +347,14 @@ function comecarSemReserva() {
   const codigo = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => letras[b % letras.length]).join('');
   iniciarPesagem({ orderNumber: `SR-${codigo}`, item: 0, produto: '', horario: '', semReserva: true, passageiros: [{ indice: 0, primeiroNome: '', sobrenome: '', formOk: false, feito: false }] });
 }
-$('#formulario').addEventListener('input', () => { if (!S.mexeu) { S.mexeu = true; avisarEquipe(); reiniciarInatividade(); } });
+$('#formulario').addEventListener('input', () => { if (!S.mexeu) { S.mexeu = true; $('#formulario').classList.remove('em-branco'); avisarEquipe(); reiniciarInatividade(); } });
 aoEntrar.form = () => {
   const livre = semReserva(); $('#form-topo').hidden = !livre; pintarIdioma();
+  $('#formulario').classList.toggle('em-branco', livre && !S.mexeu); // primeira tela do passageiro: não há para onde voltar
   const sessao = S, r = S.reserva, p = S.atual, fila = S.pax.filter((x) => !x.feito);
   formulario = montarFormulario($('#formulario'), {
     idioma: S.idioma, pax: p, totem: true, valores: S.digitados, titulo: livre ? '' : `${t('progresso', fila.indexOf(p) + 1, fila.length)} · ${nomePax(p)}`,
-    async aoSair() { if (livre && !S.mexeu) location.href = './'; else if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
+    async aoSair() { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
     aoAusente: livre ? undefined : marcarAusente,
     aoAvancar(d) { if (livre) { p.nome = `${d.primeiroNome} ${d.sobrenome}`.trim(); avisarEquipe(); } }, // a equipe já vê o nome
     aoPular() { p.formDepois = true; proximoOuConcluir(); }, // o envio falhou: assina no balcão (termo pendente)
@@ -455,9 +456,29 @@ async function enviarSelfies(reserva, lista) {
 }
 
 let balanca, balancaLigada = false;
+/** Celular ligado ao computador da balança: quem lê o visor é a câmera de lá (estacao.html); aqui só aparece "suba na balança". */
+const balancaRemota = () => Boolean(servidor.estacao) && noCelular();
+async function esperarPeso(p) {
+  const vale = () => telaAtual === 'pesagem' && S.atual === p && capturando;
+  let falhas = 0, novo = true;
+  while (vale()) {
+    try {
+      const d = await api('pesar', { orderNumber: S.reserva.orderNumber, item: S.reserva.item, indice: p.indice, nome: nomePax(p), novo });
+      if (!vale()) return;
+      novo = false; falhas = 0;
+      const kg = d.estado === 'peso' ? d.kg : d.estado === 'medindo' ? d.aoVivo : null;
+      $('#peso-valor').textContent = kg != null ? `${kg} kg` : '';
+      if (d.estado === 'peso') return registrarPeso(d.kg, false);
+      if (d.ligada) $('#peso-aviso').hidden = true; else balancaFalhou();
+      $('#anel').className = d.estado === 'medindo' ? 'anel medindo' : 'anel';
+      $('#peso-msg').textContent = t({ medindo: 'estabilizando', descer: 'pesagemDescer', fila: 'filaBalanca' }[d.estado] || 'pesagemInstr');
+    } catch { if (++falhas > 3 && vale()) balancaFalhou(); }
+    await new Promise((ok) => setTimeout(ok, 400));
+  }
+}
 /** Celular e tablet só abrem uma câmera por vez: neles a da balança liga na pesagem e solta a câmera para a foto. */
 function cameraDaBalanca(tela) {
-  const quer = cfg.modo !== 'camera' || !umaCameraPorVez() || tela === 'pesagem' || tela === 'config';
+  const quer = balancaRemota() ? tela === 'config' : cfg.modo !== 'camera' || !umaCameraPorVez() || tela === 'pesagem' || tela === 'config';
   if (quer && !balancaLigada) iniciarBalanca();
   else if (!quer && balancaLigada) { balancaLigada = false; balanca.parar(); balanca.status = 'desligada'; }
 }
@@ -505,15 +526,17 @@ aoEntrar.pesagem = () => {
   $('#anel').className = 'anel';
   $('#peso-icone').textContent = '⚖️';
   $('#peso-valor').textContent = '';
-  $('#visor-pax').hidden = !(cfg.modo === 'camera' && (cfg.mostrarVisor || !visorMarcado()));
+  $('#visor-pax').hidden = balancaRemota() || !(cfg.modo === 'camera' && (cfg.mostrarVisor || !visorMarcado()));
   avisoVisor();
   estab.limpar();
   capturando = true;
   // se ainda tem alguém na balança (passageiro anterior), espera esvaziar
   // na câmera, uma leitura duvidosa não prova que a balança esvaziou: só libera depois de ler zero
   precisaZerar = S.esvaziou ? false : cfg.modo === 'camera' ? S.pax.some((x) => x.peso != null && !x.manual) : S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
+  if (balancaRemota()) precisaZerar = false; // quem controla é a estação
   $('#peso-msg').textContent = precisaZerar ? t('pesagemDescer') : t('pesagemInstr');
   clearTimeout(timerLimite);
+  if (balancaRemota()) return void esperarPeso(p);
   timerLimite = setTimeout(balancaFalhou, cfg.pesagemLimiteSeg * 1000);
   if (cfg.modo === 'nenhuma' || balanca?.status === 'erro') balancaFalhou();
 };
@@ -587,7 +610,7 @@ function balancaFalhou() {
   if (telaAtual !== 'pesagem' || !capturando) return;
   $('#peso-aviso').textContent = `${t('balancaOff')} ${t('chamarAtendente')}`;
   $('#peso-aviso').hidden = false;
-  $('#btn-pesar-de-novo').hidden = cfg.modo === 'nenhuma';
+  $('#btn-pesar-de-novo').hidden = cfg.modo === 'nenhuma' || balancaRemota(); // na estação ele já continua tentando sozinho
 }
 $('#btn-pesar-de-novo').addEventListener('click', () => { if (balanca?.status !== 'ok') iniciarBalanca(); aoEntrar.pesagem(); });
 $$('#simulador button').forEach((b) => b.addEventListener('click', () => balanca?.simular(Number(b.dataset.kg))));
@@ -667,7 +690,7 @@ async function concluir() {
 function mostrarConclusao(d, indices) {
   const livre = semReserva();
   $('#conc-voo').textContent = livre ? '' : `${d.produto} · ${t('voo')} ${t('as')} ${d.horario}`;
-  const linha = (p) => p.pendente ? `${t('procureBalcao')} — ${t('motivo_' + p.motivo)}` : p.aeronaveNome ? `${t('aeronave')}: ${p.aeronaveNome}` : '';
+  const linha = (p) => p.pendente ? `${t('procureBalcao')} — ${t('motivo_' + p.motivo)}` : p.aeronaveNome ? `${t('aeronave')}: ${p.aeronaveNome}` : balancaRemota() ? `${S.pax.find((x) => x.nome === p.nome)?.peso ?? ''} kg` : '';
   $('#conc-pax').innerHTML = d.passageiros.map((p) => `
     <div class="linha-pax ${p.pendente || p.formPendente ? 'pend' : ''}"><strong>${esc(p.nome)}</strong>
       <span>${esc(linha(p))}${p.formPendente ? `<br><em>${esc(t('termoPendente'))}</em>` : ''}</span></div>`).join('');

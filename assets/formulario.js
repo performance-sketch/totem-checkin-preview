@@ -136,6 +136,8 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
       $('.f-camera').textContent = x.tirar; $('.f-trocar').hidden = cameras.length < 2; marcar('foto', '');
     } catch { marcar('foto', x.semCamera); if (foto) img.hidden = false; }
   }
+  // pelo Wi-Fi local (http) o navegador não abre a câmera dentro da página: usa a câmera do próprio celular
+  if (!navigator.mediaDevices?.getUserMedia) { $('.f-camera').hidden = true; $('.f-arquivo').firstChild.textContent = x.tirar; }
   $('.f-camera').onclick = () => (stream ? video.videoWidth && guardarFoto(video, video.videoWidth, video.videoHeight) : ligar());
   $('.f-trocar').onclick = () => { qual = (qual + 1) % cameras.length; ligar(); };
   $('.f-arquivo input').onchange = async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const b = await createImageBitmap(a); guardarFoto(b, b.width, b.height); } catch { marcar('foto', x.semCamera); } };
