@@ -1,4 +1,4 @@
-import { montarFormulario } from './formulario.js?v=202612231425';
+import { montarFormulario } from './formulario.js?v=202612231433';
 
 // Check-in pelo celular: acha a reserva → cada passageiro preenche o formulário → QR code para o totem.
 const T = {

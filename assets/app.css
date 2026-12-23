@@ -216,6 +216,15 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 #peso-icone, .icone.grande:not(.ok), .icone-pulseira { filter: grayscale(1) contrast(1.2); }
 .anel.ok #peso-icone { filter: none; }
 
+/* selfie */
+.selfie-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: center; justify-content: center; }
+.selfie-quadro { position: relative; height: min(68vh, 44rem); aspect-ratio: 3 / 4; border-radius: 22px; overflow: hidden; background: #0a0a0a; justify-self: center; }
+.selfie-quadro video, .selfie-quadro img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scaleX(-1); }
+.selfie-oval { position: absolute; inset: 12% 18% 20%; border: 4px solid #fff; border-radius: 50%; }
+.selfie-quadro:not([data-estado=pronta]):not([data-estado=contando]) .selfie-oval { display: none; }
+#selfie-conta { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9rem; color: #fff; text-shadow: 0 0 18px #000; }
+.selfie-lado { display: flex; flex-direction: column; gap: 1.2rem; align-items: center; text-align: center; max-width: 34rem; justify-self: center; }
+
 /* tablet e telas pequenas (em pé e deitado) */
 .tela { overflow-y: auto; }
 #faixa-demo { height: 1.5rem; }
@@ -232,6 +241,7 @@ body:has(#faixa-demo:not([hidden])) #app { padding-top: 1.5rem; }
   [data-tela=inicio] .tecla { min-height: 4.6rem; }
   .pesagem-corpo { grid-template-columns: 1fr; gap: 1.2rem; align-content: center; }
   .visor-pax { width: 100%; }
+  .selfie-corpo { grid-template-columns: 1fr; gap: 1.2rem; align-content: center; } .selfie-quadro { height: min(52vh, 44rem); }
   .visor-pax canvas { max-height: 32vh; }
   .anel { width: 12rem; height: 12rem; } .anel-in { width: 10.2rem; height: 10.2rem; }
   .acoes.grandes > * { flex: 1; min-width: 0 !important; }
@@ -267,6 +277,7 @@ body:has(#faixa-demo:not([hidden])) #app { padding-top: 1.5rem; }
   .cartao.pessoa { flex-wrap: wrap; font-size: 1.2rem; padding: .9rem 1rem; } .cartao.pessoa .pax-nome { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
   .cartao.pessoa .btn-mini { flex: 1 1 100%; } .cartao.pessoa > .chip { margin: 0; }
   .acoes.grandes { flex-direction: column-reverse; gap: .7rem; } .acoes.grandes > * { flex: none; width: 100%; min-height: 3.6rem !important; font-size: 1.15rem !important; }
+  .selfie-corpo { flex: none; gap: 1rem; } .selfie-quadro { height: min(46vh, 26rem); } .selfie-lado { width: 100%; gap: .8rem; } .selfie-lado .acoes { width: 100%; gap: .7rem; flex-direction: column-reverse; } .selfie-lado .acoes > * { width: 100%; justify-content: center; }
   .pesagem-corpo { flex: none; } .visor-pax canvas { max-height: 26vh; }
   .anel { width: 9.5rem; height: 9.5rem; } .anel-in { width: 8rem; height: 8rem; } #peso-icone { font-size: 3rem; }
   .btn-atendente { position: static; align-self: center; margin-top: auto; min-height: 2.75rem; }
@@ -280,7 +291,7 @@ body:has(#faixa-demo:not([hidden])) #app { padding-top: 1.5rem; }
   .inicio-topo { margin: -.9rem -1rem 0; padding: .4rem 1rem; } .marca { height: 2rem; }
   .idiomas-mini .btn-idioma { padding: .4rem 1rem; min-height: 2.4rem; }
   .teclado, .tecla-linha { gap: .3rem; } [data-tela=inicio] .tecla { min-height: 2.6rem; font-size: 1.15rem; }
-  .visor-pax canvas { max-height: 45vh; }
+  .visor-pax canvas { max-height: 45vh; } .selfie-corpo { gap: 1.2rem; } .selfie-quadro { height: 62vh; } .selfie-lado { gap: .6rem; }
   .anel { width: 8rem; height: 8rem; } .anel-in { width: 6.8rem; height: 6.8rem; } #peso-icone { font-size: 2.4rem; }
   .acoes.grandes .btn-principal, .acoes.grandes .btn-sec { min-height: 3.2rem; font-size: 1.1rem; }
   .btn-atendente { position: static; align-self: flex-end; }

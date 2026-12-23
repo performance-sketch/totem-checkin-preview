@@ -1,240 +1,47 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231425"></script>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>
+    // Um endereço só. Recarregou numa das telas: volta para ela. Abriu ou tocou na logo: mostra a entrada.
+    try {
+      const tela = sessionStorage.getItem('vrTela');
+      if (/^(totem|celular|painel)\.html$/.test(tela) && performance.getEntriesByType('navigation')[0]?.type === 'reload') location.replace(tela);
+      else sessionStorage.removeItem('vrTela');
+    } catch {}
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>Check-in — Vertical Rio</title>
-  <link rel="icon" href="assets/icone-192.png">
-  <link rel="apple-touch-icon" href="assets/icone-192.png">
-  <link rel="manifest" href="totem.webmanifest">
   <meta name="theme-color" content="#0a0a0a">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231425">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231425">
-  <script src="assets/vendor/qrcode.js" defer></script>
-  <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231425"></script>
+  <title>Check-in — Vertical Rio</title>
+  <link rel="manifest" href="totem.webmanifest">
+  <link rel="icon" href="assets/icone-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: #fff; color: #0a0a0a; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { background: #0a0a0a; padding: 56px 24px; display: grid; place-items: center; }
+    .logo:focus-visible { outline: 3px solid #fff; outline-offset: 8px; }
+    header img { width: min(300px, 62vw); }
+    main { flex: 1; width: min(1000px, 100%); margin: 0 auto; padding: 40px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-content: center; }
+    main a { display: flex; flex-direction: column; gap: 8px; min-height: 240px; padding: 32px; border: 2px solid #0a0a0a; border-radius: 16px; color: inherit; text-decoration: none; }
+    main a strong { font-size: 32px; line-height: 1.15; }
+    main a span { color: #666; }
+    main a em { margin-top: auto; font-style: normal; font-weight: 700; }
+    main a:hover, main a:focus-visible, main a.preto { background: #0a0a0a; color: #fff; outline: none; }
+    main a:hover span, main a:focus-visible span, main a.preto span { color: #cfcfcf; }
+    main a.preto:hover, main a.preto:focus-visible { background: #333; }
+    main .antes { grid-column: 1 / -1; margin: 0; text-align: center; color: #666; }
+    main .antes a { display: inline-block; min-height: 0; padding: 10px 4px; border: 0; color: #0a0a0a; font-weight: 700; text-decoration: underline; }
+    main .antes a:hover, main .antes a:focus-visible { background: none; color: #0a0a0a; outline: 3px solid #0a0a0a; border-radius: 6px; }
+    @media (max-width: 620px) { main { grid-template-columns: 1fr; } main a { min-height: 180px; } header { padding: 36px 24px; } }
+  </style>
 </head>
 <body>
-  <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · celular: celular.html</div>
-  <div id="faixa-rede" hidden></div>
-
-  <main id="app">
-    <!-- 1. Início: uma chave de busca OU o QR code do celular -->
-    <section class="tela ativa" data-tela="inicio">
-      <div class="inicio-topo">
-        <a class="link-logo" id="canto-config" href="hub.html" aria-label="Vertical Rio: página inicial" draggable="false"><img class="marca" src="assets/logo.webp" alt="" draggable="false"></a>
-        <div class="idiomas-mini" role="group" aria-label="Idioma">
-          <button class="btn-idioma ativo" data-idioma="pt">PT</button><button class="btn-idioma" data-idioma="en">EN</button><button class="btn-idioma" data-idioma="es">ES</button>
-        </div>
-      </div>
-      <h1 data-t="tituloBusca"></h1>
-      <div class="campo" id="campo-busca" aria-live="polite"><span id="texto-busca"></span><span class="cursor"></span><span class="placeholder" id="placeholder-busca" data-t="placeholderBusca"></span></div>
-      <p class="aviso" id="aviso-busca" hidden></p>
-      <div class="teclado" id="teclado"></div>
-      <button class="btn-principal" id="btn-buscar" data-t="buscar" disabled></button>
-      <div id="area-qr" hidden>
-      <div class="ou"><span data-t="ou"></span></div>
-      <div class="bloco-qr">
-        <div class="camera">
-          <video id="video" playsinline muted autoplay></video>
-          <div class="mira"></div>
-          <p class="camera-msg" id="camera-msg" hidden></p>
-        </div>
-        <div class="bloco-qr-texto"><strong data-t="qrTitulo"></strong><span data-t="qrTexto"></span>
-          <div class="demo-qr" id="demo-qr" hidden><span>Demonstração — simular QR do celular:</span>
-            <button data-order="DEMO101">Maria Souza (2)</button><button data-order="DEMO102">John Miller (3)</button><button data-order="DEMO104">Maria Oliveira (2)</button>
-          </div>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <!-- 2a. Mais de uma reserva: escolher -->
-    <section class="tela" data-tela="resultados">
-      <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><h2 id="titulo-resultados"></h2></header>
-      <div class="lista" id="lista-resultados"></div>
-    </section>
-
-    <!-- 2b. Confirmar as pessoas da reserva -->
-    <section class="tela" data-tela="pessoas">
-      <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><div><div class="progresso" id="pessoas-voo"></div><h2 data-t="saoEssasPessoas"></h2></div></header>
-      <div class="lista pessoas" id="lista-pessoas"></div>
-      <p class="sub" data-t="proximoPasso"></p>
-      <div class="acoes grandes"><button class="btn-sec btn-nao" id="btn-pessoas-nao" data-t="naoSao"></button><button class="btn-principal" id="btn-pessoas-sim" data-t="simSao"></button></div>
-    </section>
-
-    <!-- 3. Formulário do passageiro (vai para o Jotform) -->
-    <section class="tela" data-tela="form"><div id="formulario"></div></section>
-
-    <!-- 4. Não encontrada -->
-    <section class="tela" data-tela="nada">
-      <div class="centro">
-        <div class="icone grande">🔎</div>
-        <h2 id="nada-titulo" data-t="naoAchou"></h2>
-        <p class="sub" data-t="naoAchouDica"></p>
-        <button class="btn-principal" data-acao="inicio" data-t="tentarDeNovo"></button>
-      </div>
-    </section>
-
-    <!-- 7. Pesagem -->
-    <section class="tela" data-tela="pesagem">
-      <header class="topo topo-pesagem"><button class="btn-voltar" id="btn-cancelar-pesagem" data-t="cancelar"></button><div><div class="progresso" id="peso-progresso"></div><h2><span data-t="agora"></span> <span id="peso-pax"></span></h2></div></header>
-      <div class="pontos" id="peso-pontos"></div>
-      <div class="pesagem-corpo">
-        <div class="visor-pax" id="visor-pax" hidden>
-          <span class="dica" id="visor-legenda"></span>
-          <canvas id="visor-tela"></canvas>
-          <div class="visor-ao-vivo" id="visor-ao-vivo">– – –</div>
-        </div>
-        <div class="pesagem-lado">
-          <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
-          <p class="sub grande" id="peso-msg"></p>
-          <p class="aviso" id="peso-aviso" hidden></p>
-          <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button><button class="btn-sec" id="btn-ausente" data-t="ausente"></button></div>
-        </div>
-      </div>
-      <button class="btn-atendente" id="btn-atendente" data-t="atendente"></button>
-      <div class="simulador" id="simulador" hidden>
-        <span>Simulador:</span>
-        <button data-kg="68.4">68,4 kg</button><button data-kg="92.7">92,7 kg</button><button data-kg="135">135 kg</button><button data-kg="0">descer</button>
-      </div>
-    </section>
-
-    <!-- 8. Finalizando / concluído -->
-    <section class="tela" data-tela="processando">
-      <div class="centro"><div class="giro"></div><p class="sub grande" id="processando-msg"></p></div>
-    </section>
-
-    <section class="tela" data-tela="concluido">
-      <div class="centro">
-        <div class="icone grande ok">✓</div>
-        <h1 data-t="pronto"></h1>
-        <p class="sub" id="conc-voo"></p>
-        <div class="retire"><span class="icone-pulseira">🎟️</span><div><strong data-t="retirePulseiras"></strong><span class="dica" data-t="usePulseira"></span></div></div>
-        <div class="lista estreita" id="conc-pax"></div>
-        <p class="dica" data-t="aguardeChamada"></p>
-        <div class="acoes"><button class="btn-sec" id="btn-imprimir" data-t="reimprimir"></button><button class="btn-principal" data-acao="inicio" data-t="fim"></button></div>
-      </div>
-    </section>
-
-    <section class="tela" data-tela="erro">
-      <div class="centro">
-        <div class="icone grande">⚠️</div>
-        <h2 data-t="erro"></h2>
-        <p class="sub" id="erro-msg" data-t="erroDica"></p>
-        <button class="btn-principal" data-acao="inicio" data-t="inicio"></button>
-      </div>
-    </section>
-
-    <!-- Configuração do aparelho (só atendente) -->
-    <section class="tela" data-tela="config">
-      <header class="topo"><button class="btn-voltar" data-acao="inicio">Sair</button><h2>Configuração do totem</h2></header>
-      <form class="config" id="form-config" autocomplete="off">
-        <fieldset><legend>Acesso</legend>
-          <label>Chave do totem (TOTEM_CHAVE do Netlify)<input name="chave" type="password" inputmode="text"></label>
-        </fieldset>
-        <fieldset><legend>Balança</legend>
-          <label>Modelo no USB (preenche os campos abaixo)<select id="modelo-balanca"></select></label>
-          <label>Modo
-            <select name="modo">
-              <option value="camera">Câmera no visor (lê os números)</option>
-              <option value="serial">USB / serial (Web Serial)</option>
-              <option value="ponte">Ponte local (WebSocket)</option>
-              <option value="simulador">Simulador (teste)</option>
-              <option value="nenhuma">Sem balança (só atendente)</option>
-            </select>
-          </label>
-          <div class="linha">
-            <label>Baud<select name="baud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>115200</option></select></label>
-            <label>Bits<select name="dataBits"><option>7</option><option selected>8</option></select></label>
-            <label>Paridade<select name="parity"><option value="none">nenhuma</option><option value="even">par</option><option value="odd">ímpar</option></select></label>
-            <label>Stop<select name="stopBits"><option selected>1</option><option>2</option></select></label>
-          </div>
-          <div class="linha">
-            <label>Comando de pedido (opcional)<input name="comando" placeholder="ex.: P\r\n ou \x05"></label>
-            <label>Intervalo (ms)<input name="intervaloMs" type="number" min="100" step="100"></label>
-          </div>
-          <div class="linha">
-            <label>Unidade<select name="unidade"><option value="auto">automática</option><option value="kg">kg</option><option value="g">g</option><option value="lb">lb</option></select></label>
-            <label>Divisor<input name="divisor" type="number" min="1" step="1"></label>
-            <label>Endereço da ponte<input name="ponteUrl"></label>
-          </div>
-          <div class="linha">
-            <button type="button" class="btn-sec" id="btn-porta">Escolher porta USB…</button>
-            <button type="button" class="btn-sec" id="btn-testar">Testar leitura</button>
-          </div>
-          <div class="bloco-visor">
-            <strong>Câmera no visor da balança</strong>
-            <p class="dica">Aponte a webcam para o visor: o totem procura os números sozinho. Para mais precisão com a câmera fixa, toque em "Marcar visor" e arraste os 4 cantos até as bordas externas da fileira de dígitos, contando também os apagados. Dica: ao ligar, a balança mostra 8 em todos os dígitos.</p>
-            <label>Câmera<select name="cameraId" id="lista-cameras"><option value="">padrão do computador</option></select></label>
-            <div class="linha">
-              <label>Dígitos<input name="visorDigitos" type="number" min="3" max="7"></label>
-              <label>Casas decimais<select name="visorCasas"><option>0</option><option>1</option><option>2</option></select></label>
-              <label>Dígitos na cor<select name="visorCor"><option value="auto">automática</option><option value="escuro">escura (LCD)</option><option value="claro">clara (LED)</option></select></label>
-            </div>
-            <div class="linha">
-              <label>Espaço entre dígitos (%)<input name="visorEspaco" type="number" min="0" max="120" step="5"></label>
-              <label>Carga máxima (kg)<input name="visorMaxKg" type="number" min="50" max="1000"></label>
-              <label>Divisão (g)<input name="visorDivisao" type="number" min="0" max="1000" step="10"></label>
-            </div>
-            <div class="linha"><button type="button" class="btn-sec" id="btn-marcar-visor">Marcar visor</button><button type="button" class="btn-sec" id="btn-visor-auto">Procurar sozinho (sem marcação)</button></div>
-            <div class="marcar-visor" id="marcar-visor" hidden>
-              <video id="video-visor" playsinline muted autoplay></video>
-              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><polygon id="visor-area"/><g id="visor-pontos"></g></svg>
-              <i class="alca"></i><i class="alca"></i><i class="alca"></i><i class="alca"></i>
-            </div>
-          </div>
-          <pre class="leitura-teste" id="leitura-teste">—</pre>
-          <pre class="leitura-teste bruta" id="leitura-bruta">linha recebida: —</pre>
-        </fieldset>
-        <fieldset><legend>Totem</legend>
-          <div class="linha">
-            <label>Inatividade (s)<input name="inatividadeSeg" type="number" min="20" max="300"></label>
-            <label>Tempo até chamar atendente na pesagem (s)<input name="pesagemLimiteSeg" type="number" min="10" max="120"></label>
-          </div>
-          <label class="aceite"><input type="checkbox" name="mostrarPeso"> Mostrar o peso na tela durante a pesagem</label>
-          <label class="aceite"><input type="checkbox" name="mostrarVisor"> Mostrar a imagem do visor da balança durante a pesagem</label>
-          <label class="aceite"><input type="checkbox" name="lerQr"> Ler QR code (celular/voucher) na tela inicial (não funciona com a câmera no visor)</label>
-        </fieldset>
-        <fieldset><legend>Impressora de pulseiras (USB)</legend>
-          <label class="aceite"><input type="checkbox" name="imprimir"> Imprimir as pulseiras automaticamente no fim do check-in</label>
-          <div class="linha">
-            <label>Largura da pulseira (mm)<input name="pulseiraLargura" type="number" min="15" max="60"></label>
-            <label>Comprimento (mm)<input name="pulseiraComprimento" type="number" min="150" max="400"></label>
-            <label>Início da área de impressão (mm)<input name="pulseiraInicio" type="number" min="0" max="200"></label>
-          </div>
-          <div class="linha"><button type="button" class="btn-sec" id="btn-teste-pulseira">Imprimir pulseira de teste</button></div>
-          <p class="dica">A impressora é instalada no Windows com o driver do fabricante e definida como <b>impressora padrão</b>. Para imprimir sem a janela do Chrome, abra o totem com <code>--kiosk --kiosk-printing</code>.</p>
-        </fieldset>
-        <div class="linha"><button class="btn-principal" type="submit">Salvar</button><a class="btn-sec" href="hub.html">Hub (passageiro e equipe)</a></div>
-        <p class="dica" id="config-msg"></p>
-      </form>
-    </section>
+  <header><a class="logo" href="./" aria-label="Vertical Rio: página inicial"><img src="assets/logo.webp" alt=""></a></header>
+  <main>
+    <a class="preto" href="totem.html"><strong>Passageiro</strong><span>Buscar a reserva, tirar a selfie, pesar e imprimir a pulseira.</span><em>Abrir check-in →</em></a>
+    <a href="painel.html"><strong>Equipe</strong><span>Todos os passageiros do dia, pesos, termos e aeronaves. Pede PIN.</span><em>Abrir painel →</em></a>
+    <p class="antes">Ainda não chegou para o voo? <a href="celular.html">Adiante o formulário pelo celular</a></p>
   </main>
-
-  <!-- Janelas -->
-  <div class="modal" id="modal-inatividade" hidden>
-    <div class="caixa"><h2 data-t="aindaAi"></h2><p class="sub" id="inat-msg"></p><button class="btn-principal" id="btn-continuar" data-t="continuar"></button></div>
-  </div>
-  <div class="modal" id="modal-confirmar" hidden>
-    <div class="caixa"><p class="sub grande" id="confirmar-msg"></p><div class="acoes"><button class="btn-sec" id="confirmar-nao" data-t="nao"></button><button class="btn-principal" id="confirmar-sim" data-t="sim"></button></div></div>
-  </div>
-  <div class="modal" id="modal-pin" hidden>
-    <div class="caixa">
-      <h2 id="pin-titulo"></h2>
-      <div class="campo pequeno" id="pin-campo"></div>
-      <div class="teclado numerico" id="pin-teclado"></div>
-      <p class="aviso" id="pin-erro" hidden></p>
-      <div class="acoes"><button class="btn-sec" id="pin-cancelar" data-t="cancelar"></button><button class="btn-principal" id="pin-ok">OK</button></div>
-    </div>
-  </div>
-
-  <!-- Pulseiras (só aparecem na impressão) -->
-  <style id="estilo-pulseira"></style>
-  <div id="pulseiras" aria-hidden="true"></div>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // Textos do totem em português, inglês e espanhol.
 export const TEXTOS = {
   pt: {
+    selfieTitulo: 'Selfie:', selfieAbrindo: 'Abrindo a câmera…', selfieInstr: 'Fique de frente, com o rosto dentro do contorno.', selfieOlhe: 'Olhe para a câmera…', selfieBoa: 'Ficou boa?', selfieTirar: 'Tirar selfie', selfieOutra: 'Tirar outra', selfieUsar: 'Usar e ir para a pesagem', selfieSem: 'Continuar sem selfie', selfieSemCamera: 'Não foi possível abrir a câmera. Tente de novo ou continue sem a selfie.', selfieUso: 'A selfie serve para a equipe identificar você no embarque.',
     preencherForm: 'Preencher formulário',
     saoEssasPessoas: 'Estas são as pessoas da sua reserva?', proximoPasso: 'Em seguida, cada pessoa sobe na balança, uma de cada vez.', naoSao: 'Não', simSao: 'Sim, são essas pessoas', naoSaoTitulo: 'Tudo bem! Confira os dados digitados ou procure o balcão.',
     visorBalanca: 'Visor da balança', visorEnquadre: 'Procurando os números… aponte a câmera para o visor da balança', visorAbrindo: 'Abrindo a câmera…', visorSemCamera: 'Câmera indisponível: permita o acesso no navegador e confira o cabo.',
@@ -32,6 +33,7 @@ export const TEXTOS = {
     erro: 'Algo deu errado', erroDica: 'Tente de novo. Se continuar, procure o balcão.', inicio: 'Início', semRede: 'Sem conexão com a internet.',
   },
   en: {
+    selfieTitulo: 'Selfie:', selfieAbrindo: 'Opening the camera…', selfieInstr: 'Face the camera and keep your face inside the outline.', selfieOlhe: 'Look at the camera…', selfieBoa: 'Happy with it?', selfieTirar: 'Take selfie', selfieOutra: 'Take another', selfieUsar: 'Use it and go to the scale', selfieSem: 'Continue without a selfie', selfieSemCamera: 'We could not open the camera. Try again or continue without the selfie.', selfieUso: 'Our team uses the selfie to identify you at boarding.',
     preencherForm: 'Fill in the form',
     saoEssasPessoas: 'Are these the people on your booking?', proximoPasso: 'Next, each person steps on the scale, one at a time.', naoSao: 'No', simSao: 'Yes, these are the people', naoSaoTitulo: 'No problem! Check what you typed or go to the front desk.',
     visorBalanca: 'Scale display', visorEnquadre: 'Looking for the digits… point the camera at the scale display', visorAbrindo: 'Opening the camera…', visorSemCamera: 'Camera unavailable: allow access in the browser and check the cable.',
@@ -63,6 +65,7 @@ export const TEXTOS = {
     erro: 'Something went wrong', erroDica: 'Please try again. If it persists, go to the front desk.', inicio: 'Home', semRede: 'No internet connection.',
   },
   es: {
+    selfieTitulo: 'Selfie:', selfieAbrindo: 'Abriendo la cámara…', selfieInstr: 'Póngase de frente, con el rostro dentro del contorno.', selfieOlhe: 'Mire a la cámara…', selfieBoa: '¿Quedó bien?', selfieTirar: 'Tomar selfie', selfieOutra: 'Tomar otra', selfieUsar: 'Usar e ir al pesaje', selfieSem: 'Continuar sin selfie', selfieSemCamera: 'No se pudo abrir la cámara. Intente de nuevo o continúe sin la selfie.', selfieUso: 'La selfie sirve para que el equipo lo identifique en el embarque.',
     preencherForm: 'Completar formulario',
     saoEssasPessoas: '¿Son estas las personas de su reserva?', proximoPasso: 'Luego, cada persona sube a la balanza, una por vez.', naoSao: 'No', simSao: 'Sí, son estas personas', naoSaoTitulo: '¡Está bien! Revise los datos o acuda al mostrador.',
     visorBalanca: 'Visor de la balanza', visorEnquadre: 'Buscando los números… apunte la cámara al visor de la balanza', visorAbrindo: 'Abriendo la cámara…', visorSemCamera: 'Cámara no disponible: permita el acceso en el navegador y revise el cable.',

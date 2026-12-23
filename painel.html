@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231425"></script>
+  <script src="assets/api-simulada.js?v=202612231433"></script>
   <meta charset="utf-8">
+  <script>/* um endereço só: a barra mostra sempre a raiz; recarregar volta para esta tela */ try { sessionStorage.setItem('vrTela', 'painel.html'); } catch {} history.replaceState(null, '', './');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0a0a0a">
@@ -36,13 +37,14 @@
     .aero { border:1px solid var(--linha); border-radius:12px; padding:14px; } .aero h3 { margin:0; font-size:16px; } .aero.pend { border:2px solid var(--perigo); }
     .barra { height:6px; background:#e4e4e4; border-radius:3px; overflow:hidden; margin:8px 0; } .barra i { display:block; height:100%; background:#0a0a0a; } .aero td { padding:7px 0; }
     dialog { border:0; border-radius:16px; padding:26px; width:min(560px,94vw); color:inherit; } dialog::backdrop { background:rgba(0,0,0,.6); } dialog h2 { margin:0 0 14px; font-size:24px; }
+    .selfie { width:150px; aspect-ratio:3/4; object-fit:cover; border-radius:12px; border:1px solid var(--linha); display:block; margin:0 0 14px; }
     dl { display:grid; grid-template-columns:140px 1fr; margin:0 0 18px; } dt, dd { margin:0; padding:8px 0; border-bottom:1px solid var(--linha); overflow-wrap:anywhere; } dt { color:var(--suave); }
     @media (max-width:1000px) { .totais { grid-template-columns:repeat(3,1fr); } .totais div:nth-child(3) { border-right:0; } .totais div:nth-child(-n+3) { border-bottom:1px solid var(--linha); } main { padding:16px; } .largo { display:none; } }
     @media (max-width:560px) { .totais { grid-template-columns:1fr 1fr; } .medio { display:none; } dl { grid-template-columns:110px 1fr; } header h1 { font-size:15px; } header { padding:10px 16px; gap:12px; } header img { height:30px; } .filtros > * { flex:1 1 auto; min-width:0; max-width:100%; } .filtros input[type=search] { flex-basis:100%; } .abas button { flex:1; } input, select { font-size:16px; } th, td { padding-left:6px; padding-right:6px; } }
   </style>
 </head>
 <body>
-  <header><a href="hub.html" aria-label="Voltar ao hub"><img src="assets/logo.webp" alt="Vertical Rio"></a><h1>Equipe</h1><button id="sair" hidden>Sair</button></header>
+  <header><a href="./" aria-label="Página inicial"><img src="assets/logo.webp" alt="Vertical Rio"></a><h1>Equipe</h1><button id="sair" hidden>Sair</button></header>
   <main>
     <form id="entrar">
       <h2>Entrar no painel</h2>
@@ -117,7 +119,10 @@
     const campos = (p) => [['Situação', SIT[p.situacao] + (p.motivo ? ` (${MOTIVO[p.motivo] || p.motivo})` : '')], ['Voo', `${p.horario} · ${p.produto}`], ['Reserva', p.orderNumber + (p.foraDaLista ? ' (fora da lista do dia)' : '')], ['Titular', p.titular], ['Documento', p.documento], ['Telefone', p.telefone], ['E-mail', p.email], ['País', p.pais], ['Idioma', p.idioma], ['Termo', p.termo ? 'Assinado' : 'Pendente'], ['Peso', p.peso == null ? '' : kg(p.peso) + (p.manual ? ' (digitado pelo atendente)' : ' (balança)')], ['Aeronave', [p.aeronave, p.assento].filter(Boolean).join(' · ')], ['Check-in às', p.hora]];
     $('#saida').addEventListener('click', (e) => {
       const p = dados?.passageiros.find((x) => x.id === e.target.closest('tr.linha')?.dataset.id); if (!p) return;
-      $('#ficha').innerHTML = `<h2>${esc(p.nome)}</h2><dl>${campos(p).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}</dl><form method="dialog"><button class="preto">Fechar</button></form>`; $('#ficha').showModal();
+      $('#ficha').innerHTML = `<h2>${esc(p.nome)}</h2><img class="selfie" alt="Selfie do passageiro" hidden><dl>${campos(p).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}</dl><form method="dialog"><button class="preto">Fechar</button></form>`; $('#ficha').showModal();
+      const img = $('#ficha .selfie'); // a ficha pode ter mudado quando a foto chegar
+      if (p.situacao !== 'falta') fetch(`/api/foto?data=${dados.data}&id=${encodeURIComponent(p.id)}`, { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } })
+        .then((r) => r.ok ? r.json() : {}).then((d) => { if (/^data:image\/jpeg;base64,/.test(d.foto || '')) { img.src = d.foto; img.hidden = false; } }).catch(() => {});
     });
     $('#csv').onclick = () => { // planilha com os filtros atuais; ' na frente impede o Excel de executar fórmula vinda de um nome
       const c = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };

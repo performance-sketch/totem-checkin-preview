@@ -1,7 +1,7 @@
 {
   "name": "Check-in Vertical Rio",
   "short_name": "Check-in",
-  "start_url": "index.html",
+  "start_url": "./",
   "display": "fullscreen",
   "background_color": "#ffffff",
   "theme_color": "#0a0a0a",

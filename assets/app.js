@@ -1,18 +1,19 @@
 // Totem de check-in.
 // Fluxo: (1) uma chave de busca — código da reserva, telefone, passaporte ou nome e sobrenome (o QR code do
 // celular/voucher é opcional); (2) aparecem as pessoas da reserva e o cliente confirma se são elas;
-// (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
-// passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
+// (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
+// passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231425';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231425';
-import { cantosValidos } from './visor.js?v=202612231425';
-import { montarFormulario } from './formulario.js?v=202612231425';
+import { TEXTOS } from './i18n.js?v=202612231433';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231433';
+import { cantosValidos } from './visor.js?v=202612231433';
+import { montarFormulario } from './formulario.js?v=202612231433';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231433';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
   chave: '', inatividadeSeg: 45, pesagemLimiteSeg: 30, mostrarPeso: false, lerQr: false,
-  mostrarVisor: true,
+  mostrarVisor: true, selfie: true, selfieCameraId: '',
   imprimir: true, pulseiraLargura: 25, pulseiraComprimento: 254, pulseiraInicio: 40,
   ...CFG_PADRAO,
 };
@@ -65,7 +66,7 @@ function ir(tela) {
 function reiniciarTudo() {
   fecharModais();
   S = novaSessao();
-  try { sessionStorage.clear(); } catch {}
+  try { sessionStorage.clear(); sessionStorage.setItem('vrTela', 'totem.html'); } catch {}
   ir('inicio');
 }
 
@@ -97,7 +98,7 @@ function limiteInatividade() {
   if (telaAtual === 'config' || telaAtual === 'processando') return 0;
   if (telaAtual === 'inicio') return S.termo ? cfg.inatividadeSeg : 0; // só se alguém começou a digitar
   if (telaAtual === 'concluido') return 30;
-  if (telaAtual === 'pesagem') return Math.max(cfg.inatividadeSeg, 90);
+  if (['pesagem', 'selfie'].includes(telaAtual)) return Math.max(cfg.inatividadeSeg, 90);
   if (telaAtual === 'form') return Math.max(cfg.inatividadeSeg, 150); // ler o termo leva tempo
   return cfg.inatividadeSeg;
 }
@@ -315,6 +316,7 @@ aoEntrar.form = () => {
     async enviar(dados) {
       const d = await api('totem-form', { orderNumber: r.orderNumber, item: r.item, indice: p.indice, dados });
       if (S !== sessao || telaAtual !== 'form') return; // voltou ao início enquanto enviava
+      (S.fotosForm ||= {})[p.indice] = dados.foto; // já aparece na tela da selfie, para não ter de tirar duas vezes
       S.resultados[S.escolhida] = d.reserva; ir('pessoas');
     },
   });
@@ -329,7 +331,7 @@ const naFila = (p) => !p.feito && !p.ausente;
 
 function iniciarPesagem(r) {
   S.reserva = r;
-  S.pax = r.passageiros.map((p) => ({ ...p, nome: `${p.primeiroNome} ${p.sobrenome}`.trim(), peso: null, manual: false, ausente: false }));
+  S.pax = r.passageiros.map((p) => ({ ...p, nome: `${p.primeiroNome} ${p.sobrenome}`.trim(), peso: null, manual: false, ausente: false, foto: S.fotosForm?.[p.indice] || '', selfieOk: false }));
   if (!S.pax.some(naFila)) {
     $('#nada-titulo').textContent = t('jaFeito');
     return ir('nada');
@@ -339,8 +341,70 @@ function iniciarPesagem(r) {
 
 function proximoOuConcluir() {
   const proximo = S.pax.find((p) => naFila(p) && p.peso == null);
-  if (proximo) { S.atual = proximo; return ir('pesagem'); }
+  if (proximo) { S.atual = proximo; return ir(cfg.selfie && !proximo.selfieOk ? 'selfie' : 'pesagem'); }
   concluir();
+}
+
+// ── 3a. selfie ──────────────────────────────────────────────────────────────
+// Fica na memória até o check-in e segue para a ficha da equipe. Sem reconhecimento facial.
+let selfieStream, timerSelfie, pausouBalanca = false;
+const naSelfie = (p) => telaAtual === 'selfie' && S.atual === p;
+function pintarSelfie(estado) { // 'abrindo' | 'pronta' | 'contando' | 'foto' | 'erro'
+  const q = $('#selfie-quadro'); q.dataset.estado = estado;
+  $('#selfie-video').hidden = !['pronta', 'contando'].includes(estado);
+  $('#selfie-foto').hidden = estado !== 'foto';
+  if (estado === 'foto') $('#selfie-foto').src = S.atual.foto; else $('#selfie-foto').removeAttribute('src');
+  $('#selfie-conta').hidden = estado !== 'contando';
+  $('#selfie-msg').textContent = t({ abrindo: 'selfieAbrindo', pronta: 'selfieInstr', contando: 'selfieOlhe', foto: 'selfieBoa', erro: 'selfieSemCamera' }[estado]);
+  $('#btn-selfie').textContent = t({ foto: 'selfieUsar', erro: 'selfieSem' }[estado] || 'selfieTirar');
+  $('#btn-selfie').disabled = estado === 'abrindo' || estado === 'contando';
+  $('#btn-selfie-outra').textContent = t(estado === 'erro' ? 'tentarDeNovo' : 'selfieOutra');
+  $('#btn-selfie-outra').hidden = !['foto', 'erro'].includes(estado);
+}
+function desligarSelfie() { clearInterval(timerSelfie); selfieStream?.getTracks().forEach((x) => x.stop()); selfieStream = null; $('#selfie-video').srcObject = null; }
+async function ligarSelfie() {
+  const p = S.atual;
+  desligarSelfie(); pintarSelfie('abrindo');
+  try {
+    const faixa = cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0] : undefined;
+    if (faixa && umaCameraPorVez()) { balanca.parar(); pausouBalanca = true; }
+    const s = await abrirCameraSelfie(cfg.selfieCameraId, faixa);
+    if (!naSelfie(p) || selfieStream) return s.getTracks().forEach((x) => x.stop());
+    selfieStream = s;
+    const v = $('#selfie-video'); v.srcObject = s; await v.play().catch(() => {});
+    s.getVideoTracks()[0].onended = () => { if (naSelfie(p) && !p.foto) { desligarSelfie(); pintarSelfie('erro'); } };
+    if (naSelfie(p)) pintarSelfie('pronta');
+  } catch (e) { console.warn('selfie', e); if (naSelfie(p)) pintarSelfie('erro'); }
+}
+aoEntrar.selfie = () => {
+  const p = S.atual, fila = S.pax.filter((x) => !x.feito);
+  $('#selfie-progresso').textContent = t('progresso', fila.indexOf(p) + 1, fila.length);
+  $('#selfie-pax').textContent = nomePax(p);
+  if (p.foto) pintarSelfie('foto'); else ligarSelfie();
+};
+aoSair.selfie = () => {
+  desligarSelfie(); $('#selfie-foto').removeAttribute('src');
+  if (pausouBalanca) { pausouBalanca = false; iniciarBalanca(); }
+};
+$('#btn-selfie').addEventListener('click', () => {
+  const p = S.atual, estado = $('#selfie-quadro').dataset.estado;
+  if (estado === 'foto' || estado === 'erro') { p.selfieOk = true; return ir('pesagem'); }
+  if (estado !== 'pronta') return;
+  let n = 3; $('#selfie-conta').textContent = n; pintarSelfie('contando');
+  timerSelfie = setInterval(() => {
+    n -= 1; if (n > 0) { $('#selfie-conta').textContent = n; return; }
+    clearInterval(timerSelfie);
+    const v = $('#selfie-video');
+    if (!v.videoWidth) { desligarSelfie(); return pintarSelfie('erro'); }
+    p.foto = tirarFoto(v); desligarSelfie(); pintarSelfie('foto');
+  }, 1000);
+});
+$('#btn-selfie-outra').addEventListener('click', () => { S.atual.foto = ''; ligarSelfie(); });
+// Vai depois do check-in, sem segurar a pulseira; se a rede falhar, tenta mais duas vezes.
+async function enviarSelfies(reserva, lista) {
+  for (const p of lista) for (let i = 0; i < 3; i++) {
+    try { await api('foto', { orderNumber: reserva.orderNumber, item: reserva.item, indice: p.indice, foto: p.foto }); break; } catch (e) { console.warn('selfie não enviada', e.message); await new Promise((ok) => setTimeout(ok, 2000 * (i + 1))); }
+  }
 }
 
 let balanca;
@@ -392,7 +456,7 @@ aoEntrar.pesagem = () => {
   capturando = true;
   // se ainda tem alguém na balança (passageiro anterior), espera esvaziar
   // na câmera, uma leitura duvidosa não prova que a balança esvaziou: só libera depois de ler zero
-  precisaZerar = cfg.modo === 'camera' ? S.pax.some((x) => x.peso != null && !x.manual) : S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
+  precisaZerar = S.esvaziou ? false : cfg.modo === 'camera' ? S.pax.some((x) => x.peso != null && !x.manual) : S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
   $('#peso-msg').textContent = precisaZerar ? t('pesagemDescer') : t('pesagemInstr');
   clearTimeout(timerLimite);
   timerLimite = setTimeout(balancaFalhou, cfg.pesagemLimiteSeg * 1000);
@@ -402,6 +466,8 @@ aoSair.pesagem = () => { capturando = false; clearTimeout(timerLimite); };
 
 function aoLer(l) {
   if (telaAtual === 'config') { $('#leitura-teste').textContent = `${l.kg.toFixed(2)} kg ${l.estavelBalanca === true ? '(estável)' : l.estavelBalanca === false ? '(instável)' : ''}`; return; }
+  // durante a selfie o anterior desce: guarda que a balança esvaziou, para não mandar descer quem acabou de subir
+  if (telaAtual === 'selfie' && l.kg < estab.minimoKg) S.esvaziou = true;
   if (telaAtual !== 'pesagem' || !capturando) return;
   const r = estab.adicionar(l);
   if (precisaZerar) {
@@ -454,7 +520,7 @@ function registrarPeso(kg, manual) {
   const p = S.atual;
   capturando = false;
   clearTimeout(timerLimite);
-  p.peso = kg; p.manual = manual;
+  p.peso = kg; p.manual = manual; S.esvaziou = false;
   $('#anel').className = 'anel ok';
   $('#peso-icone').textContent = '✓';
   $('#peso-msg').textContent = t('pesoOk');
@@ -471,14 +537,14 @@ function balancaFalhou() {
 $('#btn-pesar-de-novo').addEventListener('click', () => { if (balanca?.status !== 'ok') iniciarBalanca(); aoEntrar.pesagem(); });
 $$('#simulador button').forEach((b) => b.addEventListener('click', () => balanca?.simular(Number(b.dataset.kg))));
 
-$('#btn-ausente').addEventListener('click', async () => {
+$$('.btn-ausente').forEach((b) => b.addEventListener('click', async () => {
   const p = S.atual;
   if (!(await confirmar(t('confirmarAusente', nomePax(p))))) return;
   p.ausente = true;
   if (!S.pax.some((x) => naFila(x))) return S.pax.some((x) => x.peso != null) ? concluir() : reiniciarTudo();
   proximoOuConcluir();
-});
-$('#btn-cancelar-pesagem').addEventListener('click', async () => { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); });
+}));
+$$('.btn-cancelar').forEach((b) => b.addEventListener('click', async () => { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); }));
 
 // plano B: atendente digita o peso (com PIN conferido no servidor)
 $('#btn-atendente').addEventListener('click', async () => {
@@ -532,6 +598,7 @@ async function concluir() {
       passageiros: pesados.map((p) => ({ indice: p.indice, nome: p.nome || t('passageiro', p.indice + 1), peso: p.peso, manual: p.manual })),
     });
     pesados.forEach((p) => { p.feito = true; });
+    enviarSelfies(S.reserva, pesados.filter((p) => p.foto).map(({ indice, foto }) => ({ indice, foto })));
     mostrarConclusao(d, pesados.map((p) => p.indice));
   } catch (e) { erro(e); }
 }
@@ -582,11 +649,14 @@ function montarPulseiras(lista) {
 
 // ── configuração do aparelho ────────────────────────────────────────────────
 async function listarCameras() {
-  const sel = $('#lista-cameras');
+  const sel = $('#lista-cameras'), selS = $('#lista-cameras-selfie'), escolhidaS = selS.value || cfg.selfieCameraId || '';
   try {
     const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-    sel.innerHTML = '<option value="">padrão do computador</option>' + cams.map((c, i) => `<option value="${esc(c.deviceId)}">${esc(c.label || `Câmera ${i + 1}`)}</option>`).join('');
+    const op = cams.map((c, i) => `<option value="${esc(c.deviceId)}">${esc(c.label || `Câmera ${i + 1}`)}</option>`).join('');
+    sel.innerHTML = '<option value="">padrão do computador</option>' + op;
+    selS.innerHTML = '<option value="">automática (diferente da câmera da balança)</option>' + op;
   } catch {}
+  selS.value = escolhidaS;
   sel.value = cfg.cameraId || '';
 }
 aoEntrar.config = async () => {
