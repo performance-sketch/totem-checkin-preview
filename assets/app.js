@@ -1,16 +1,17 @@
 // Totem de check-in.
 // Fluxo: (1) uma chave de busca — código da reserva, telefone, passaporte ou nome e sobrenome (o QR code do
 // celular/voucher é opcional); (2) aparecem as pessoas da reserva e o cliente confirma se são elas;
-// (3) cada pessoa sobe na balança: quando o peso estabiliza, a câmera tira a foto sozinha e passa para a
-// próxima; (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
+// (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
+// passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
 import { TEXTOS } from './i18n.js';
 import { Balanca, Estabilizador, CFG_PADRAO, MODELOS } from './balanca.js';
+import { cantosValidos } from './visor.js';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
   chave: '', inatividadeSeg: 45, pesagemLimiteSeg: 30, mostrarPeso: false, lerQr: false,
-  tirarFoto: true, cameraId: '',
+  mostrarVisor: true,
   imprimir: true, pulseiraLargura: 25, pulseiraComprimento: 254, pulseiraInicio: 40,
   ...CFG_PADRAO,
 };
@@ -183,7 +184,7 @@ async function buscar() {
   }
 }
 
-// câmera: uma só, usada para o QR (opcional, na tela inicial) e para a foto na pesagem
+// câmera do QR code (opcional, na tela inicial). No modo câmera a webcam fica no visor da balança e o QR é desligado.
 let stream, timerScan, ultimoRuim = { token: '', ate: 0 };
 const quadro = document.createElement('canvas');
 const ctx = quadro.getContext('2d', { willReadFrequently: true });
@@ -195,7 +196,7 @@ function avisoCamera(msg, seg = 0) {
 async function abrirCamera() {
   if (stream?.active) return stream;
   const tam = { width: { ideal: 1280 }, height: { ideal: 720 } };
-  stream = await navigator.mediaDevices.getUserMedia({ video: cfg.cameraId ? { deviceId: { exact: cfg.cameraId }, ...tam } : tam, audio: false });
+  stream = await navigator.mediaDevices.getUserMedia({ video: tam, audio: false });
   return stream;
 }
 function fecharCamera() { stream?.getTracks().forEach((x) => x.stop()); stream = null; }
@@ -252,10 +253,11 @@ async function qrLido(token) {
 }
 aoEntrar.inicio = () => {
   pintarIdioma(); montarTecladoBusca(); pintarBusca(); $('#aviso-busca').hidden = true;
-  $('#area-qr').hidden = !cfg.lerQr;
-  if (cfg.lerQr) ligarCamera().then((ok) => ok && lerQr());
+  const qr = cfg.lerQr && cfg.modo !== 'camera';
+  $('#area-qr').hidden = !qr;
+  if (qr) ligarCamera().then((ok) => ok && lerQr());
 };
-aoSair.inicio = () => clearTimeout(timerScan);
+aoSair.inicio = () => { clearTimeout(timerScan); fecharCamera(); };
 $$('#demo-qr button').forEach((b) => b.addEventListener('click', async () => {
   try { const d = await api('demo-qr', { orderNumber: b.dataset.order }); qrLido(d.token); } catch (e) { erro(e); }
 }));
@@ -319,9 +321,14 @@ let balanca;
 const estab = new Estabilizador();
 let precisaZerar = false, timerLimite, capturando = false;
 
-function iniciarBalanca() {
+// Sem marcação feita, a leitura usa a moldura central: basta enquadrar os dígitos nela.
+const CANTOS_INICIAIS = [[0.25, 0.35], [0.75, 0.35], [0.75, 0.65], [0.25, 0.65]];
+const visorMarcado = () => cantosValidos(cfg.visorCantos);
+
+function iniciarBalanca(extra = {}) {
   balanca?.parar();
-  balanca = new Balanca(cfg);
+  balanca = new Balanca({ ...cfg, visorCantos: visorMarcado() ? cfg.visorCantos : CANTOS_INICIAIS, ...extra });
+  balanca.addEventListener('quadro', (e) => aoVerVisor(e.detail));
   balanca.addEventListener('leitura', (e) => aoLer(e.detail));
   balanca.addEventListener('bruta', (e) => {
     if (telaAtual !== 'config') return;
@@ -331,7 +338,7 @@ function iniciarBalanca() {
   balanca.addEventListener('status', (e) => {
     const d = e.detail;
     if (telaAtual === 'config') $('#leitura-teste').textContent = `status: ${d.status} ${d.detalhe || ''}`;
-    if (telaAtual === 'pesagem' && d.status === 'erro') balancaFalhou();
+    if (telaAtual === 'pesagem') { avisoVisor(); if (d.status === 'erro') balancaFalhou(); }
   });
   balanca.iniciar();
 }
@@ -344,27 +351,21 @@ aoEntrar.pesagem = () => {
   $('#peso-pax').textContent = nomePax(p);
   $('#peso-aviso').hidden = true;
   $('#btn-pesar-de-novo').hidden = true;
-  $('#simulador').hidden = cfg.modo !== 'simulador';
+  $('#simulador').hidden = !(cfg.modo === 'simulador' || (cfg.modo === 'camera' && servidor.demo));
   $('#anel').className = 'anel';
   $('#peso-icone').textContent = '⚖️';
   $('#peso-valor').textContent = '';
-  $('#foto-tirada').hidden = true;
-  $('#camera-pax').hidden = !cfg.tirarFoto;
-  $('.aviso-foto').hidden = !cfg.tirarFoto;
-  if (cfg.tirarFoto) {
-    mostrarCamera($('#video-pax')).then((ok) => {
-      $('#camera-pax-msg').textContent = ok ? '' : t('cameraOffFoto');
-      $('#camera-pax-msg').hidden = ok;
-    });
-  }
+  $('#visor-pax').hidden = !(cfg.modo === 'camera' && (cfg.mostrarVisor || !visorMarcado()));
+  avisoVisor();
   estab.limpar();
   capturando = true;
   // se ainda tem alguém na balança (passageiro anterior), espera esvaziar
-  precisaZerar = S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
+  // na câmera, uma leitura duvidosa não prova que a balança esvaziou: só libera depois de ler zero
+  precisaZerar = cfg.modo === 'camera' ? S.pax.some((x) => x.peso != null && !x.manual) : S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
   $('#peso-msg').textContent = precisaZerar ? t('pesagemDescer') : t('pesagemInstr');
   clearTimeout(timerLimite);
   timerLimite = setTimeout(balancaFalhou, cfg.pesagemLimiteSeg * 1000);
-  if (cfg.modo === 'nenhuma') balancaFalhou();
+  if (cfg.modo === 'nenhuma' || balanca?.status === 'erro') balancaFalhou();
 };
 aoSair.pesagem = () => { capturando = false; clearTimeout(timerLimite); };
 
@@ -378,20 +379,32 @@ function aoLer(l) {
   }
   const anel = $('#anel');
   if (r.estado === 'vazia') { anel.className = 'anel'; $('#peso-valor').textContent = ''; return; }
-  $('#peso-valor').textContent = cfg.mostrarPeso ? `${r.kg.toFixed(1).replace('.', ',')} kg` : '';
-  if (r.estado === 'medindo') { anel.className = 'anel medindo'; $('#peso-msg').textContent = t('estabilizando'); return; }
+  $('#peso-valor').textContent = cfg.mostrarPeso ? `${Math.round(r.kg)} kg` : '';
+  if (r.estado === 'medindo') {
+    // parado: o círculo enche até completar 1 s; mexendo: volta a girar
+    anel.className = r.progresso > 0.15 ? 'anel firme' : 'anel medindo';
+    anel.style.setProperty('--p', `${Math.round(r.progresso * 100)}%`);
+    $('#peso-msg').textContent = t('estabilizando'); return; }
   registrarPeso(r.kg, false); // estável → registra
 }
 
-// Foto do passageiro no instante em que o peso estabiliza (JPEG pequeno, ~40 KB)
-function tirarFoto() {
-  const v = $('#video-pax');
-  if (!cfg.tirarFoto || !(v.readyState >= 2 && v.videoWidth)) return null;
-  const w = 480, h = Math.round((v.videoHeight * w) / v.videoWidth);
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  c.getContext('2d').drawImage(v, 0, 0, w, h);
-  return c.toDataURL('image/jpeg', 0.72);
+// Texto em cima da imagem: diz o que falta para a câmera funcionar.
+function avisoVisor() {
+  const st = balanca?.status;
+  $('#visor-legenda').textContent = st === 'erro' ? t('visorSemCamera') : st !== 'ok' ? t('visorAbrindo') : visorMarcado() ? t('visorBalanca') : t('visorEnquadre');
+  $('#visor-tela').hidden = st !== 'ok';
+}
+// Visor marcado: aparece só o recorte dele. Sem marcação: a imagem inteira com a moldura, para enquadrar.
+// Nada disso é gravado ou enviado.
+function aoVerVisor({ leitura, tela, W, H }) {
+  if (telaAtual === 'pesagem' && !$('#visor-pax').hidden && capturando) {
+    const c = $('#visor-tela'), g = c.getContext('2d');
+    if (visorMarcado()) { c.width = tela.width; c.height = tela.height; g.drawImage(tela, 0, 0); return; }
+    c.width = W; c.height = H;
+    g.drawImage(balanca.video, 0, 0, W, H);
+    g.beginPath(); CANTOS_INICIAIS.forEach(([x, y]) => g.lineTo(x * W, y * H)); g.closePath();
+    g.lineWidth = Math.max(3, W / 220); g.strokeStyle = leitura.kg != null ? '#28e07f' : '#ffc928'; g.stroke();
+  } else if (telaAtual === 'config') pintarMarcacao(leitura, W, H);
 }
 
 function registrarPeso(kg, manual) {
@@ -399,14 +412,9 @@ function registrarPeso(kg, manual) {
   capturando = false;
   clearTimeout(timerLimite);
   p.peso = kg; p.manual = manual;
-  p.foto = tirarFoto();
-  if (p.foto) {
-    const img = $('#foto-tirada'); img.src = p.foto; img.hidden = false;
-    const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
-  }
   $('#anel').className = 'anel ok';
   $('#peso-icone').textContent = '✓';
-  $('#peso-msg').textContent = p.foto ? t('pesoFotoOk') : t('pesoOk');
+  $('#peso-msg').textContent = t('pesoOk');
   $('#peso-aviso').hidden = true;
   setTimeout(() => { if (telaAtual === 'pesagem' && S.atual === p) proximoOuConcluir(); }, 1800);
 }
@@ -481,18 +489,8 @@ async function concluir() {
       passageiros: pesados.map((p) => ({ indice: p.indice, nome: p.nome || t('passageiro', p.indice + 1), peso: p.peso, manual: p.manual })),
     });
     pesados.forEach((p) => { p.feito = true; });
-    enviarFotos(S.reserva.orderNumber, S.reserva.item, pesados);
     mostrarConclusao(d, pesados.map((p) => p.indice));
   } catch (e) { erro(e); }
-}
-
-// As fotos sobem depois do check-in, em segundo plano: uma falha aqui não atrapalha o passageiro.
-async function enviarFotos(orderNumber, item, lista) {
-  for (const p of lista) {
-    if (!p.foto) continue;
-    try { await api('foto', { orderNumber, item, indice: p.indice, foto: p.foto }); } catch (e) { console.warn('foto', e); }
-    p.foto = null; // não fica guardada no navegador
-  }
 }
 
 function mostrarConclusao(d, indices) {
@@ -554,19 +552,62 @@ aoEntrar.config = async () => {
     if (!el.name) continue;
     if (el.type === 'checkbox') el.checked = Boolean(cfg[el.name]); else el.value = cfg[el.name] ?? '';
   }
-  $('#camera-teste').hidden = true;
+  fecharMarcacao();
   $('#btn-porta').disabled = !Balanca.suportaSerial();
   $('#config-msg').textContent = Balanca.suportaSerial() ? '' : 'Este navegador não tem Web Serial: use Chrome ou Edge, ou o modo "Ponte local".';
 };
-$('#btn-testar-camera').addEventListener('click', async () => {
-  const escolhida = $('#lista-cameras').value;
-  if (escolhida !== cfg.cameraId) { fecharCamera(); cfg.cameraId = escolhida; }
-  $('#camera-teste').hidden = false;
-  const ok = await mostrarCamera($('#video-teste'));
-  $('#config-msg').textContent = ok ? 'Câmera funcionando. Salve para usar esta câmera.' : 'Não consegui abrir a câmera. Confira a permissão do Chrome e o cabo USB.';
-  await listarCameras(); // depois da permissão os nomes das câmeras aparecem
-  $('#lista-cameras').value = escolhida;
+// Marcação do visor: a pessoa arrasta os 4 cantos até a fileira de dígitos e vê a leitura ao vivo.
+let cantos = null, marcando = false;
+const MOTIVOS = {
+  fora: 'a marcação saiu da imagem', apagado: 'visor apagado ou sem contraste', reflexo: 'reflexo ou algo na frente do visor',
+  duvida: 'dígito duvidoso: ajuste os cantos, o foco ou o espaço entre dígitos', limite: 'número acima da carga da balança (confira as casas decimais)',
+};
+function doFormulario() {
+  const v = {};
+  for (const el of $('#form-config').elements) if (el.name && el.type !== 'checkbox' && el.name in CFG_PADRAO) v[el.name] = el.type === 'number' ? Number(el.value) : el.value;
+  return v;
+}
+function abrirMarcacao() {
+  $('#form-config').elements.modo.value = 'camera';
+  cantos ||= structuredClone(cantosValidos(cfg.visorCantos) ? cfg.visorCantos : CANTOS_INICIAIS);
+  marcando = true;
+  $('#marcar-visor').hidden = false;
+  iniciarBalanca({ ...doFormulario(), visorCantos: cantos });
+  balanca.addEventListener('status', async (e) => {
+    if (e.detail.status !== 'ok' || !marcando) return;
+    const v = $('#video-visor');
+    v.srcObject = balanca.stream;
+    await v.play().catch(() => {});
+    const escolhida = $('#lista-cameras').value;
+    await listarCameras(); // depois da permissão os nomes das câmeras aparecem
+    $('#lista-cameras').value = escolhida;
+  });
+}
+function fecharMarcacao() { marcando = false; cantos = null; $('#marcar-visor').hidden = true; $('#video-visor').srcObject = null; }
+function pintarMarcacao(leitura, W, H) {
+  if (!marcando) return;
+  const P = (x, y) => `${(x * 1000).toFixed(1)},${(y * 1000).toFixed(1)}`;
+  const { x, y, w, h } = balanca.recorteAtual(W, H);
+  $('#marcar-visor').style.aspectRatio = `${W} / ${H}`;
+  $('#visor-area').setAttribute('points', cantos.map((c) => P(...c)).join(' '));
+  $('#visor-pontos').innerHTML = leitura.pontos.map(({ p, estado }) => `<circle class="${estado}" cx="${((p[0] + x) / W * 1000).toFixed(1)}" cy="${((p[1] + y) / H * 1000).toFixed(1)}" r="5"/>`).join('');
+  $$('.alca').forEach((a, i) => { a.style.left = `${cantos[i][0] * 100}%`; a.style.top = `${cantos[i][1] * 100}%`; });
+  $('#leitura-bruta').textContent = `visor: ${leitura.texto ? `[${leitura.texto}] ` : ''}${leitura.kg != null ? (leitura.parcial ? `${Math.trunc(leitura.kg)},? kg` : `${leitura.kg.toFixed(2).replace('.', ',')} kg`) : MOTIVOS[leitura.motivo] || ''}`;
+}
+$$('.alca').forEach((a, i) => {
+  a.addEventListener('pointerdown', (e) => { e.preventDefault(); a.setPointerCapture(e.pointerId); });
+  a.addEventListener('pointermove', (e) => {
+    if (!a.hasPointerCapture(e.pointerId) || !cantos) return;
+    const b = $('#marcar-visor').getBoundingClientRect(), lim = (v) => Math.min(0.995, Math.max(0.005, v));
+    const novo = cantos.map((c, j) => (j === i ? [lim((e.clientX - b.left) / b.width), lim((e.clientY - b.top) / b.height)] : c));
+    if (!cantosValidos(novo)) return; // não deixa cruzar os cantos
+    cantos[i] = novo[i];
+  });
 });
+$('#btn-marcar-visor').addEventListener('click', abrirMarcacao);
+// trocar câmera, dígitos, casas etc. com a marcação aberta já reflete na leitura
+$('#form-config').addEventListener('change', (e) => { if (marcando && (e.target.name === 'cameraId' || String(e.target.name).startsWith('visor'))) abrirMarcacao(); });
+aoSair.config = () => { fecharMarcacao(); iniciarBalanca(); }; // sair sem salvar volta ao que estava salvo
 $('#btn-teste-pulseira').addEventListener('click', () => {
   const f = $('#form-config');
   for (const k of ['pulseiraLargura', 'pulseiraComprimento', 'pulseiraInicio']) cfg[k] = Number(f.elements[k].value);
@@ -575,15 +616,15 @@ $('#btn-teste-pulseira').addEventListener('click', () => {
 });
 $('#form-config').addEventListener('submit', (e) => {
   e.preventDefault();
-  const cameraAntes = cfg.cameraId;
   for (const el of e.target.elements) {
     if (!el.name) continue;
     cfg[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
   }
-  if (cfg.cameraId !== cameraAntes) fecharCamera();
+  if (cantosValidos(cantos)) cfg.visorCantos = cantos;
   salvarCfg();
+  fecharMarcacao();
   iniciarBalanca();
-  $('#config-msg').textContent = 'Salvo.';
+  $('#config-msg').textContent = cfg.modo === 'camera' && !cantosValidos(cfg.visorCantos) ? 'Salvo, mas falta marcar o visor da balança.' : 'Salvo.';
   carregarServidor();
 });
 $('#modelo-balanca').innerHTML = '<option value="">— escolher —</option>' + Object.entries(MODELOS).map(([k, m]) => `<option value="${k}">${esc(m.nome)}</option>`).join('');
@@ -599,8 +640,9 @@ $('#btn-porta').addEventListener('click', async () => {
 });
 $('#btn-testar').addEventListener('click', () => {
   const f = $('#form-config');
-  for (const el of f.elements) if (el.name && el.type !== 'checkbox' && el.name in CFG_PADRAO) cfg[el.name] = el.type === 'number' ? Number(el.value) : el.value;
-  iniciarBalanca();
+  if (f.elements.modo.value === 'camera') return abrirMarcacao();
+  fecharMarcacao();
+  iniciarBalanca(doFormulario());
 });
 
 // ── partida ─────────────────────────────────────────────────────────────────

@@ -1,14 +1,17 @@
-// Leitura da balança no navegador. Três modos:
+// Leitura da balança no navegador. Modos:
+//  camera    → webcam apontada para o visor da balança: lê os números (visor.js).
 //  serial    → Web Serial API (Chrome/Edge): lê direto da porta USB/serial da balança.
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
-// Eventos: 'leitura' {kg, estavelBalanca} e 'status' {status, detalhe}.
+// Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza } from './visor.js';
 
 export const CFG_PADRAO = {
-  modo: 'simulador', baud: 9600, dataBits: 8, parity: 'none', stopBits: 1,
+  modo: 'camera', baud: 9600, dataBits: 8, parity: 'none', stopBits: 1,
   comando: '', intervaloMs: 500,          // algumas balanças só respondem a um pedido (ex.: "P\r\n" ou ENQ = \x05)
   unidade: 'auto', divisor: 1,            // 'auto' usa a unidade da linha (kg/g/lb); divisor para balanças que mandam inteiros
   ponteUrl: 'ws://localhost:8765',
+  cameraId: '', ...VISOR_PADRAO,
 };
 
 // Ajustes prontos por modelo (aplicados na tela de configuração).
@@ -46,6 +49,7 @@ export class Balanca extends EventTarget {
   async iniciar() {
     this.parar(); this._ativo = true;
     const m = this.cfg.modo;
+    if (m === 'camera') return this._camera();
     if (m === 'serial') return this._serial();
     if (m === 'ponte') return this._ponte();
     if (m === 'simulador') return this._simulador();
@@ -54,7 +58,8 @@ export class Balanca extends EventTarget {
 
   parar() {
     this._ativo = false;
-    clearInterval(this._timer); clearInterval(this._pedido);
+    clearInterval(this._timer); clearInterval(this._pedido); clearInterval(this._simulando); this._simulando = null;
+    this.stream?.getTracks().forEach((x) => x.stop()); this.stream = null;
     try { this._ws?.close(); } catch {}
     try { this._leitor?.cancel(); } catch {}
   }
@@ -115,37 +120,82 @@ export class Balanca extends EventTarget {
     ws.onclose = () => { if (this._ativo) { this._status('erro', 'Ponte local desconectada'); this._tentarDeNovo(); } };
   }
 
+  // ── câmera no visor ──
+  async _camera() {
+    this._status('conectando');
+    let stream;
+    try {
+      const tam = { width: { ideal: 1280 }, height: { ideal: 720 } };
+      stream = await navigator.mediaDevices.getUserMedia({ video: this.cfg.cameraId ? { deviceId: { exact: this.cfg.cameraId }, ...tam } : tam, audio: false });
+    } catch (e) {
+      if (this._ativo) { this._status('erro', `Câmera da balança indisponível (${e.name})`); this._tentarDeNovo(); }
+      return;
+    }
+    if (!this._ativo) return stream.getTracks().forEach((x) => x.stop());
+    this.stream = stream; this.video = null;
+    stream.getVideoTracks()[0].onended = () => { if (this._ativo) { this._status('erro', 'Câmera da balança desconectada'); this._tentarDeNovo(); } };
+    const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
+    await video.play().catch(() => {});
+    if (!this._ativo) return;
+    this.video = video;
+    this._status(cantosValidos(this.cfg.visorCantos) ? 'ok' : 'erro', cantosValidos(this.cfg.visorCantos) ? '' : 'Visor ainda não marcado na configuração');
+    const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
+    const rep = new Repeticao(3);
+    let ultimoQuadro = -1;
+    this._timer = setInterval(() => {
+      const W = video.videoWidth, H = video.videoHeight, cantos = this.cfg.visorCantos;
+      if (!W || !cantosValidos(cantos)) return;
+      // imagem congelada (cabo, driver) não pode repetir o peso do passageiro anterior
+      if (video.currentTime === ultimoQuadro) { rep.limpar(); return; }
+      ultimoQuadro = video.currentTime;
+      const a = recorte(cantos, W, H);
+      tela.width = a.w; tela.height = a.h;
+      c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
+      const leitura = lerVisor(paraCinza(c.getImageData(0, 0, a.w, a.h)), cantos.map(([x, y]) => [x * W - a.x, y * H - a.y]), this.cfg);
+      this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura, recorte: a, tela, W, H } }));
+      const kg = rep.adicionar(leitura.kg);
+      if (kg != null && !this._simulando) this._leitura({ kg, estavelBalanca: null, incerto: leitura.incerto });
+    }, 120);
+  }
+
+  recorteAtual(W, H) { return recorte(this.cfg.visorCantos, W, H); }
+
   // ── simulador ──
   _simulador() {
-    this._status('ok', 'simulador');
+    if (this.cfg.modo === 'simulador') this._status('ok', 'simulador');
     this.simAlvo = 0;
     let atual = 0;
-    this._timer = setInterval(() => {
+    this._simulando = setInterval(() => {
       atual += (this.simAlvo - atual) * 0.45;
       const ruido = this.simAlvo > 0 && Math.abs(this.simAlvo - atual) > 0.2 ? (Math.random() - 0.5) * 2 : (Math.random() - 0.5) * 0.08;
       this._leitura({ kg: Math.max(0, atual + ruido), estavelBalanca: null });
     }, 200);
   }
-  simular(kg) { this.simAlvo = kg; }
+  /** Na demonstração, os botões valem mesmo com a câmera ligada (e passam a mandar no lugar dela). */
+  simular(kg) { if (!this._simulando) this._simulador(); this.simAlvo = kg; }
 }
 
-/** Considera o peso estável quando as leituras da janela variam menos que a tolerância. */
+/**
+ * O peso só vale depois de ficar estável por 1 s seguido. Oscilação de até 1 kg é ignorada (a pessoa nunca
+ * fica imóvel) e o resultado é o quilo inteiro, pela mediana das leituras desse segundo.
+ * Mexeu, a balança marcou instável ou as leituras pararam: a contagem recomeça.
+ */
 export class Estabilizador {
-  constructor({ janelaMs = 1500, toleranciaKg = 0.3, minimoKg = 25, amostras = 3 } = {}) { Object.assign(this, { janelaMs, toleranciaKg, minimoKg, amostras }); this.lista = []; }
+  constructor({ estavelMs = 1000, toleranciaKg = 1, minimoKg = 25, amostras = 3, pausaMaxMs = 800 } = {}) { Object.assign(this, { estavelMs, toleranciaKg, minimoKg, amostras, pausaMaxMs }); this.lista = []; }
   limpar() { this.lista = []; }
-  /** @returns { estado: 'vazia'|'medindo'|'estavel', kg } */
-  adicionar({ kg, estavelBalanca, em }) {
+  /** @returns { estado: 'vazia'|'medindo'|'estavel', kg, progresso } progresso de 0 a 1 desse tempo */
+  adicionar({ kg, estavelBalanca, em, incerto = false }) {
     const agora = em || Date.now();
-    this.lista.push({ kg, agora, estavelBalanca });
-    this.lista = this.lista.filter((x) => agora - x.agora <= this.janelaMs);
-    if (kg < this.minimoKg) return { estado: 'vazia', kg };
-    const v = this.lista.map((x) => x.kg);
-    const oscila = Math.max(...v) - Math.min(...v);
-    const balancaDiz = this.lista[this.lista.length - 1].estavelBalanca;
-    if (this.lista.length >= this.amostras && oscila <= this.toleranciaKg && balancaDiz !== false) {
-      const ord = [...v].sort((a, b) => a - b);
-      return { estado: 'estavel', kg: Math.round(ord[Math.floor(ord.length / 2)] * 10) / 10 };
-    }
-    return { estado: 'medindo', kg };
+    if (kg < this.minimoKg) { this.limpar(); return { estado: 'vazia', kg, progresso: 0 }; }
+    if (estavelBalanca === false) { this.limpar(); return { estado: 'medindo', kg, progresso: 0 }; }
+    if (this.lista.length && agora - this.lista[this.lista.length - 1].agora > this.pausaMaxMs) this.limpar();
+    this.lista.push({ kg, agora, incerto });
+    const oscila = () => { const v = this.lista.map((x) => x.kg); return Math.max(...v) - Math.min(...v); };
+    while (oscila() > this.toleranciaKg + 1e-9) this.lista.shift(); // fica só o trecho final já estável
+    const progresso = Math.min(1, (agora - this.lista[0].agora) / this.estavelMs);
+    // dígito ilegível o tempo todo = algo cobrindo o visor; oscilação normal sempre tem alguma leitura nítida
+    if (progresso < 1 || this.lista.length < this.amostras || this.lista.every((x) => x.incerto)) return { estado: 'medindo', kg, progresso };
+    const ord = this.lista.map((x) => x.kg).sort((x, y) => x - y);
+    return { estado: 'estavel', kg: Math.round(ord[Math.floor(ord.length / 2)]), progresso: 1 };
   }
 }

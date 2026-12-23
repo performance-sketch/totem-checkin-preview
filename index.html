@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612111213"></script>
+  <script src="assets/api-simulada.js?v=202612231306"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
-  <link rel="stylesheet" href="assets/app.css?v=202612111213">
+  <link rel="stylesheet" href="assets/app.css?v=202612231306">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612111213"></script>
+  <script type="module" src="assets/app.js?v=202612231306"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · celular: celular.html</div>
@@ -76,13 +76,9 @@
       <header class="topo topo-pesagem"><button class="btn-voltar" id="btn-cancelar-pesagem" data-t="cancelar"></button><div><div class="progresso" id="peso-progresso"></div><h2><span data-t="agora"></span> <span id="peso-pax"></span></h2></div></header>
       <div class="pontos" id="peso-pontos"></div>
       <div class="pesagem-corpo">
-        <div class="camera camera-pax" id="camera-pax">
-          <video id="video-pax" playsinline muted autoplay></video>
-          <div class="moldura-rosto"></div>
-          <img id="foto-tirada" alt="" hidden>
-          <div class="flash" id="flash"></div>
-          <p class="camera-msg" id="camera-pax-msg" hidden></p>
-          <span class="selo-camera" data-t="olheCamera"></span>
+        <div class="visor-pax" id="visor-pax" hidden>
+          <span class="dica" id="visor-legenda"></span>
+          <canvas id="visor-tela"></canvas>
         </div>
         <div class="pesagem-lado">
           <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
@@ -91,7 +87,6 @@
           <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button><button class="btn-sec" id="btn-ausente" data-t="ausente"></button></div>
         </div>
       </div>
-      <p class="dica aviso-foto" data-t="avisoFoto"></p>
       <button class="btn-atendente" id="btn-atendente" data-t="atendente"></button>
       <div class="simulador" id="simulador" hidden>
         <span>Simulador:</span>
@@ -133,9 +128,10 @@
           <label>Chave do totem (TOTEM_CHAVE do Netlify)<input name="chave" type="password" inputmode="text"></label>
         </fieldset>
         <fieldset><legend>Balança</legend>
-          <label>Modelo (preenche os campos abaixo)<select id="modelo-balanca"></select></label>
+          <label>Modelo no USB (preenche os campos abaixo)<select id="modelo-balanca"></select></label>
           <label>Modo
             <select name="modo">
+              <option value="camera">Câmera no visor (lê os números)</option>
               <option value="serial">USB / serial (Web Serial)</option>
               <option value="ponte">Ponte local (WebSocket)</option>
               <option value="simulador">Simulador (teste)</option>
@@ -161,6 +157,27 @@
             <button type="button" class="btn-sec" id="btn-porta">Escolher porta USB…</button>
             <button type="button" class="btn-sec" id="btn-testar">Testar leitura</button>
           </div>
+          <div class="bloco-visor">
+            <strong>Câmera no visor da balança</strong>
+            <p class="dica">Aponte a webcam só para o visor. Toque em "Marcar visor" e arraste os 4 cantos até as bordas externas da fileira de dígitos, contando também os apagados. Dica: ao ligar, a balança mostra 8 em todos os dígitos.</p>
+            <label>Câmera<select name="cameraId" id="lista-cameras"><option value="">padrão do computador</option></select></label>
+            <div class="linha">
+              <label>Dígitos<input name="visorDigitos" type="number" min="3" max="7"></label>
+              <label>Casas decimais<select name="visorCasas"><option>0</option><option>1</option><option>2</option></select></label>
+              <label>Dígitos na cor<select name="visorCor"><option value="escuro">escura (LCD)</option><option value="claro">clara (LED)</option></select></label>
+            </div>
+            <div class="linha">
+              <label>Espaço entre dígitos (%)<input name="visorEspaco" type="number" min="0" max="120" step="5"></label>
+              <label>Carga máxima (kg)<input name="visorMaxKg" type="number" min="50" max="1000"></label>
+              <label>Divisão (g)<input name="visorDivisao" type="number" min="0" max="1000" step="10"></label>
+            </div>
+            <div class="linha"><button type="button" class="btn-sec" id="btn-marcar-visor">Marcar visor</button></div>
+            <div class="marcar-visor" id="marcar-visor" hidden>
+              <video id="video-visor" playsinline muted autoplay></video>
+              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><polygon id="visor-area"/><g id="visor-pontos"></g></svg>
+              <i class="alca"></i><i class="alca"></i><i class="alca"></i><i class="alca"></i>
+            </div>
+          </div>
           <pre class="leitura-teste" id="leitura-teste">—</pre>
           <pre class="leitura-teste bruta" id="leitura-bruta">linha recebida: —</pre>
         </fieldset>
@@ -170,13 +187,8 @@
             <label>Tempo até chamar atendente na pesagem (s)<input name="pesagemLimiteSeg" type="number" min="10" max="120"></label>
           </div>
           <label class="aceite"><input type="checkbox" name="mostrarPeso"> Mostrar o peso na tela durante a pesagem</label>
-          <label class="aceite"><input type="checkbox" name="lerQr"> Ler QR code (celular/voucher) na tela inicial</label>
-        </fieldset>
-        <fieldset><legend>Câmera (foto na pesagem)</legend>
-          <label class="aceite"><input type="checkbox" name="tirarFoto"> Tirar a foto do passageiro automaticamente quando o peso estabilizar</label>
-          <label>Câmera<select name="cameraId" id="lista-cameras"><option value="">padrão do computador</option></select></label>
-          <div class="linha"><button type="button" class="btn-sec" id="btn-testar-camera">Testar câmera</button></div>
-          <div class="camera camera-teste" id="camera-teste" hidden><video id="video-teste" playsinline muted autoplay></video></div>
+          <label class="aceite"><input type="checkbox" name="mostrarVisor"> Mostrar a imagem do visor da balança durante a pesagem</label>
+          <label class="aceite"><input type="checkbox" name="lerQr"> Ler QR code (celular/voucher) na tela inicial (não funciona com a câmera no visor)</label>
         </fieldset>
         <fieldset><legend>Impressora de pulseiras (USB)</legend>
           <label class="aceite"><input type="checkbox" name="imprimir"> Imprimir as pulseiras automaticamente no fim do check-in</label>

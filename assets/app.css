@@ -97,6 +97,7 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .anel.medindo .anel-in { animation: gira 1.1s linear infinite reverse; }
 .anel.ok { background: var(--ok); }
 .anel.ok #peso-icone { color: var(--ok); }
+.anel.firme { background: conic-gradient(var(--ok) 0 var(--p, 0%), var(--linha) var(--p, 0%) 100%); transition: none; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .btn-atendente { position: absolute; right: 1.2rem; bottom: 1.2rem; background: transparent; color: #4b5f75; font-size: .8rem; padding: .7rem 1rem; border: 1px solid #22344a; border-radius: 10px; }
 .simulador { position: absolute; left: 1.2rem; bottom: 1.2rem; display: flex; gap: .5rem; align-items: center; font-size: .8rem; color: var(--alerta); }
@@ -177,7 +178,7 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .pontos i.pulado { background: transparent; border: 2px solid var(--linha); }
 .linha-pax em { color: #ffd98c; font-style: normal; font-size: .9rem; }
 
-/* v4: confirmar pessoas, pesagem com câmera e foto, pulseiras */
+/* v4: confirmar pessoas, pesagem com o visor da balança, pulseiras */
 .cartao.reserva .seta { margin-left: auto; font-size: 2.4rem; color: var(--destaque); }
 .lista.pessoas { flex: none; max-height: 52vh; }
 .cartao.pessoa { font-size: 1.4rem; padding: 1.2rem 1.5rem; }
@@ -188,22 +189,20 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .btn-nao { border-color: var(--perigo); color: #ffb3b3; }
 
 .pesagem-corpo { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 2rem; align-items: center; }
-.pesagem-corpo:has(.camera-pax[hidden]) { grid-template-columns: 1fr; }
+.pesagem-corpo:has(#visor-pax[hidden]) { grid-template-columns: 1fr; }
 .pesagem-lado { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.1rem; }
-.camera-pax { width: 100%; aspect-ratio: 3 / 4; max-height: 62vh; justify-self: center; }
-.camera-pax video, #foto-tirada { width: 100%; height: 100%; object-fit: cover; }
-.camera-pax video { transform: scaleX(-1); }
-#foto-tirada { position: absolute; inset: 0; transform: scaleX(-1); animation: entra .3s ease-out; }
-.moldura-rosto { position: absolute; left: 22%; right: 22%; top: 8%; height: 46%; border: 4px dashed rgba(255,255,255,.55); border-radius: 50% 50% 46% 46%; pointer-events: none; }
-.selo-camera { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); background: rgba(4,10,18,.7); padding: .5rem 1.1rem; border-radius: 999px; font-weight: 700; white-space: nowrap; }
-.selo-camera::before { content: "● "; color: var(--perigo); animation: pisca 1.2s steps(1) infinite; }
-.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-.flash.on { animation: flash .45s ease-out; }
-@keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
-.aviso-foto { text-align: center; font-size: .85rem; }
+.visor-pax { display: flex; flex-direction: column; gap: .7rem; align-items: center; }
+.visor-pax[hidden] { display: none; }
+.visor-pax canvas { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 22px; border: 3px solid var(--linha); background: #000; }
+.bloco-visor { display: flex; flex-direction: column; gap: .8rem; border: 1px solid var(--linha); border-radius: 14px; padding: 1rem; }
+.marcar-visor { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; touch-action: none; }
+.marcar-visor[hidden] { display: none; }
+.marcar-visor video, .marcar-visor svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.marcar-visor polygon { fill: rgba(60,180,255,.12); stroke: #3cb4ff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.marcar-visor circle.ligado { fill: #28e07f; } .marcar-visor circle.desligado { fill: #ff5a5a; } .marcar-visor circle.duvida { fill: #ffc928; }
+.alca { position: absolute; width: 2.6rem; height: 2.6rem; margin: -1.3rem 0 0 -1.3rem; border: 3px solid #3cb4ff; border-radius: 50%; cursor: grab; touch-action: none; }
+.alca::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; }
 [data-tela=pesagem]:has(#simulador:not([hidden])) { padding-bottom: 5rem; }
-.camera-teste { width: 18rem; }
-.camera-teste video { width: 100%; height: 100%; object-fit: cover; }
 
 .retire { display: flex; gap: 1rem; align-items: center; background: var(--painel); border: 2px solid var(--destaque); border-radius: var(--raio); padding: 1rem 1.6rem; text-align: left; }
 .retire strong { display: block; font-size: 1.3rem; }
