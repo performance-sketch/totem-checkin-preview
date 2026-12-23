@@ -283,7 +283,7 @@
   }
 
   // netlify/functions/_lib/andamento.mjs
-  var ETAPAS = ["confirmando", "dados", "selfie", "pesagem", "fim", "livre"];
+  var ETAPAS = ["confirmando", "dados", "qr", "selfie", "pesagem", "fim", "livre"];
   var VALE_MS = 5 * 6e4;
   var FIM_MS = 6e4;
   function lerAndamento(c) {
@@ -307,7 +307,7 @@
       em: agora.toISOString()
     };
   }
-  var aoVivo = (lista, agora = Date.now()) => lista.filter((x) => x && x.etapa !== "livre" && agora - new Date(x.em).getTime() < (x.etapa === "fim" ? FIM_MS : VALE_MS)).sort((a, b) => b.em.localeCompare(a.em));
+  var aoVivo = (lista, agora = Date.now()) => lista.filter((x) => x && x.etapa !== "livre" && agora - new Date(x.em).getTime() < (x.etapa === "fim" ? FIM_MS : VALE_MS)).filter((x, _, l) => x.etapa !== "qr" || !l.some((y) => y.id === x.id && y.etapa !== "qr")).sort((a, b) => b.em.localeCompare(a.em));
 
   // netlify/functions/_lib/avulso.mjs
   var ehAvulso = (orderNumber) => /^SR-[0-9A-Z]{8}$/.test(String(orderNumber || ""));
@@ -447,10 +447,19 @@
     const marca = ("p" + feitos.join("")).padEnd(22, "x").slice(0, 22);
     return `VR1.${o}.${i}.${data.replace(/-/g, "")}.${marca}`;
   }
+  var nomeNoToken = (p2) => "~" + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p2.primeiroNome.slice(0, 40), p2.sobrenome.slice(0, 60)])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  function doToken(b) {
+    try {
+      const [primeiroNome, sobrenome] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+      return { primeiroNome: String(primeiroNome), sobrenome: String(sobrenome) };
+    } catch {
+      return null;
+    }
+  }
   function lerToken(t) {
-    const m = /^VR1\.([A-Za-z0-9-]{1,40})\.(\d{1,2})\.(\d{8})\.p([0-9]*)x*$/.exec(String(t || "").trim());
+    const m = /^VR1\.([A-Za-z0-9-]{1,40})\.(\d{1,2})\.(\d{8})\.p([0-9]*)x*(?:~([\w-]+))?$/.exec(String(t || "").trim());
     if (!m) throw new Erro(400, "C\xF3digo inv\xE1lido", "TOKEN");
-    return { orderNumber: m[1], item: Number(m[2]), data: `${m[3].slice(0, 4)}-${m[3].slice(4, 6)}-${m[3].slice(6)}`, feitos: m[4].split("").map(Number) };
+    return { orderNumber: m[1], item: Number(m[2]), data: `${m[3].slice(0, 4)}-${m[3].slice(4, 6)}-${m[3].slice(6)}`, feitos: m[4].split("").map(Number), pessoa: m[5] ? doToken(m[5]) : null };
   }
   function itemDe(o, i, data) {
     if (ehAvulso(o) && Number(i) === 0) return itemAvulso(o, data);
@@ -486,8 +495,9 @@
     for (const x of indices) db[k].pax[x] = { ok: true, em: (/* @__PURE__ */ new Date()).toISOString(), ...extra[x] || db[k].pax[x] || {} };
     gravar(db);
   };
+  var pesagemDesde = 0;
   var rotas = {
-    "GET config": () => ({ demo: true, previa: true, jotform: { ativo: false }, pinDemo: PIN, exigeChave: false }),
+    "GET config": () => ({ demo: true, previa: true, estacao: true, jotform: { ativo: false }, pinDemo: PIN, exigeChave: false }),
     "POST buscar": (c) => {
       const termo = String(c.termo || "").trim();
       if (!/\d/.test(termo) && normTexto(termo).split(" ").filter((p2) => p2.length >= 2).length < 2) throw new Erro(400, "Digite nome e sobrenome", "NOME");
@@ -535,7 +545,7 @@
         gravar(db);
         rotas["POST foto"]({ orderNumber: r.orderNumber, item: 0, indice: c.indice, foto });
       }
-      return { enviado: true, reserva: montar(r, it, data) };
+      return { enviado: true, reserva: montar(r, it, data), ...it.semReserva ? { acesso: token(r.orderNumber, 0, data, [0]) + nomeNoToken(d) } : {} };
     },
     "GET ficha": (_c, url, headers) => {
       if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
@@ -545,7 +555,7 @@
       const t = lerToken(c.token);
       if (t.data !== hojeLocal()) throw new Erro(409, "Este c\xF3digo \xE9 de outro dia", "DATA");
       const { r, it } = itemDe(t.orderNumber, t.item, t.data);
-      marcarForms(t.data, r.orderNumber, it.indice, t.feitos);
+      marcarForms(t.data, r.orderNumber, it.indice, t.feitos, t.pessoa ? { 0: { ...t.pessoa, em: (/* @__PURE__ */ new Date()).toISOString() } } : {});
       return montar(r, it, t.data);
     },
     "POST demo-qr": (c) => {
@@ -553,6 +563,12 @@
       const { it } = itemDe(c.orderNumber, 0, data);
       const todos = Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => i);
       return { token: token(c.orderNumber, 0, data, todos) };
+    },
+    // Balança de mentira, só na prévia: "sobe" depois de 4 s, mede e dá sempre 76 kg.
+    "POST pesar": (c) => {
+      if (c.novo) pesagemDesde = Date.now();
+      const s = (Date.now() - pesagemDesde) / 1e3;
+      return s < 4 ? { ligada: true, estado: "esperando" } : s < 7 ? { ligada: true, estado: "medindo", aoVivo: 76, progresso: (s - 4) / 3 } : { ligada: true, estado: "peso", kg: 76 };
     },
     "POST andamento": (c) => {
       const a = lerAndamento(c), q = c.acesso ? lerToken(c.acesso) : c, data = q.data || hojeLocal(), { r, it } = itemDe(q.orderNumber, Number(q.item), data), db = ler();

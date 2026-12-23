@@ -331,3 +331,4 @@ input.campo { width: 100%; font-family: inherit; letter-spacing: 0; -webkit-user
 .etapas-peso .ok { color: var(--destaque); } .etapas-peso .ok i { background: var(--ok); border-color: var(--ok); color: #fff; }
 .etapas-peso .atual { color: var(--destaque); font-weight: 700; } .etapas-peso .atual i { border-color: var(--destaque); }
 .nuvem .f-form { padding-bottom: 96px; } .nuvem [data-tela=pesagem] { padding-bottom: 80px; }
+.qr-pesar { width: min(20rem, 78vw, 46vh); background: #fff; } .qr-pesar svg { display: block; width: 100%; height: auto; }

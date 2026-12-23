@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231628"></script>
+  <script src="assets/api-simulada.js?v=202612231746"></script>
   <meta charset="utf-8">
   <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'equipe');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -113,7 +113,7 @@
       desenhar(); return true;
     }
     // ao vivo: quem está fazendo o check-in agora
-    const ETAPAS = [['dados', 'Dados'], ['selfie', 'Selfie'], ['pesagem', 'Pesagem'], ['fim', 'Concluído']];
+    const ETAPAS = [['dados', 'Dados'], ['selfie', 'Selfie'], ['qr', 'QR code'], ['pesagem', 'Pesagem'], ['fim', 'Concluído']];
     let vivoAntes = '';
     async function acompanhar() {
       if (!pin || !dados || document.hidden) return;

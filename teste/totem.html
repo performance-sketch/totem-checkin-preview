@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231628"></script>
+  <script src="assets/api-simulada.js?v=202612231746"></script>
   <meta charset="utf-8">
-  <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'passageiro');</script>
+  <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'passageiro' + location.hash);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
@@ -13,14 +13,14 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231628">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231628">
+  <link rel="stylesheet" href="assets/app.css?v=202612231746">
+  <link rel="stylesheet" href="assets/formulario.css?v=202612231746">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231628"></script>
+  <script type="module" src="assets/app.js?v=202612231746"></script>
 </head>
 <body>
-  <div id="faixa-demo" hidden>CÓPIA DE TESTE · PIN da equipe 1234</div>
+  <div id="faixa-demo" hidden>CÓPIA DE TESTE · peso simulado · PIN da equipe 1234</div>
   <div id="faixa-rede" hidden></div>
 
   <main id="app">
@@ -101,6 +101,18 @@
           <p class="dica" data-t="selfieUso"></p>
           <button class="btn-sec btn-ausente" data-t="ausente"></button>
         </div>
+      </div>
+    </section>
+
+    <!-- 6b. Dados prontos: o QR code abre a pesagem desta pessoa no aparelho que o ler -->
+    <section class="tela" data-tela="qr">
+      <div class="centro">
+        <h1 data-t="qrProntoTitulo"></h1>
+        <p class="sub grande" id="qr-nome"></p>
+        <div class="qr-pesar" id="qr-pesar" role="img"></div>
+        <p class="sub" data-t="qrProntoMsg"></p>
+        <button class="btn-principal" id="btn-qr-salvar" data-t="qrSalvar"></button>
+        <div class="acoes"><button class="btn-sec" id="btn-qr-outro" data-t="qrOutro"></button><button class="btn-sec" id="btn-qr-aqui" data-t="qrAqui"></button></div>
       </div>
     </section>
 
