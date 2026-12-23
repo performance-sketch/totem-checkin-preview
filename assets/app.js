@@ -1,15 +1,17 @@
 // Totem de check-in.
-// Fluxo: (1) uma chave de busca — código da reserva, telefone, passaporte ou nome e sobrenome (o QR code do
+// Sem reservas (modo.js, padrão atual): começa nos dados do passageiro → selfie → balança → pulseira, uma pessoa por vez.
+// Com reservas: (1) uma chave de busca — código da reserva, telefone, passaporte ou nome e sobrenome (o QR code do
 // celular/voucher é opcional); (2) aparecem as pessoas da reserva e o cliente confirma se são elas;
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231447';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231447';
-import { cantosValidos } from './visor.js?v=202612231447';
-import { montarFormulario } from './formulario.js?v=202612231447';
-import { criarAndamento } from './andamento.js?v=202612231447';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231447';
+import { TEXTOS } from './i18n.js?v=202612231456';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231456';
+import { cantosValidos } from './visor.js?v=202612231456';
+import { montarFormulario } from './formulario.js?v=202612231456';
+import { USAR_RESERVAS } from './modo.js?v=202612231456';
+import { criarAndamento } from './andamento.js?v=202612231456';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231456';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -56,8 +58,9 @@ const andamento = criarAndamento(api);
 function avisarEquipe() {
   const etapa = { pessoas: 'confirmando', form: 'dados', selfie: 'selfie', pesagem: 'pesagem', concluido: 'fim' }[telaAtual];
   if (telaAtual === 'processando') return; // entre duas etapas: mantém a última
+  if (telaAtual === 'form' && semReserva() && !S.mexeu) return andamento(null); // formulário em branco: ninguém começou ainda
   const r = telaAtual === 'pessoas' ? S.resultados[S.escolhida] : S.reserva;
-  andamento(etapa && r ? { etapa, orderNumber: r.orderNumber, item: r.item, indice: telaAtual === 'pessoas' ? null : S.atual?.indice ?? null } : null);
+  andamento(etapa && r ? { etapa, orderNumber: r.orderNumber, item: r.item, indice: telaAtual === 'pessoas' ? null : S.atual?.indice ?? null, ...(r.semReserva ? { nome: S.atual?.nome || '' } : {}) } : null);
 }
 
 // ── navegação ───────────────────────────────────────────────────────────────
@@ -65,6 +68,7 @@ let telaAtual = 'inicio';
 const aoEntrar = {};
 const aoSair = {};
 function ir(tela) {
+  if (tela === 'inicio' && !USAR_RESERVAS) return comecarSemReserva();
   if (aoSair[telaAtual]) aoSair[telaAtual]();
   $$('.tela').forEach((s) => s.classList.toggle('ativa', s.dataset.tela === tela));
   telaAtual = tela;
@@ -110,6 +114,7 @@ function limiteInatividade() {
   if (telaAtual === 'inicio') return S.termo ? cfg.inatividadeSeg : 0; // só se alguém começou a digitar
   if (telaAtual === 'concluido') return 30;
   if (['pesagem', 'selfie'].includes(telaAtual)) return Math.max(cfg.inatividadeSeg, 90);
+  if (telaAtual === 'form' && semReserva() && !S.mexeu) return 0; // em branco é a tela de espera
   if (telaAtual === 'form') return Math.max(cfg.inatividadeSeg, 150); // ler o termo leva tempo
   return cfg.inatividadeSeg;
 }
@@ -134,7 +139,11 @@ function fecharModais() { clearInterval(timerConta); $$('.modal').forEach((m) =>
 
 // ── 1. início: idioma, busca com uma chave, câmera ──────────────────────────
 const pintarIdioma = () => $$('.btn-idioma').forEach((b) => b.classList.toggle('ativo', b.dataset.idioma === S.idioma));
-$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => { S.idioma = b.dataset.idioma; pintarIdioma(); traduzir(); montarTecladoBusca(); }));
+$$('.btn-idioma').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.idioma === S.idioma) return;
+  S.idioma = b.dataset.idioma; pintarIdioma(); traduzir(); montarTecladoBusca();
+  if (telaAtual === 'form') { S.digitados = formulario.digitados(); S.mexeu = true; ir('form'); }
+}));
 
 const LETRAS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÇ', 'ZXCVBNM-\''];
 function montarTeclado(el, linhas, aoTecla, { espaco = true } = {}) {
@@ -289,10 +298,12 @@ $$('#demo-qr button').forEach((b) => b.addEventListener('click', async () => {
 let toqueCanto;
 // logo: toque rápido volta à página inicial (hub); segurar 3 s abre a configuração
 let segurou = false;
-$('#canto-config').addEventListener('click', (e) => { if (segurou) e.preventDefault(); });
-$('#canto-config').addEventListener('contextmenu', (e) => e.preventDefault());
-$('#canto-config').addEventListener('pointerdown', () => { segurou = false; toqueCanto = setTimeout(() => { segurou = true; pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')); }, 3000); });
-['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('#canto-config').addEventListener(ev, () => clearTimeout(toqueCanto)));
+$$('.canto-config').forEach((canto) => {
+canto.addEventListener('click', (e) => { if (segurou) e.preventDefault(); });
+canto.addEventListener('contextmenu', (e) => e.preventDefault());
+canto.addEventListener('pointerdown', () => { segurou = false; toqueCanto = setTimeout(() => { segurou = true; pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')); }, 3000); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => canto.addEventListener(ev, () => clearTimeout(toqueCanto)));
+});
 
 // ── 2a. mais de uma reserva: a pessoa toca na dela ──────────────────────────
 aoEntrar.resultados = () => {
@@ -326,14 +337,24 @@ aoEntrar.pessoas = () => {
 };
 
 // dados de quem não preencheu no celular: primeira etapa de cada pessoa
-const temFormulario = () => Boolean(servidor.demo || servidor.jotform?.ativo);
+const semReserva = () => Boolean(S.reserva?.semReserva);
+const temFormulario = () => Boolean(semReserva() || servidor.demo || servidor.jotform?.ativo);
 let formulario;
+/** Uma pessoa por vez, sem procurar reserva: o código identifica o check-in no painel e na pulseira. */
+function comecarSemReserva() {
+  const letras = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // sem I e O, para ninguém confundir com 1 e 0
+  const codigo = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => letras[b % letras.length]).join('');
+  iniciarPesagem({ orderNumber: `SR-${codigo}`, item: 0, produto: '', horario: '', semReserva: true, passageiros: [{ indice: 0, primeiroNome: '', sobrenome: '', formOk: false, feito: false }] });
+}
+$('#formulario').addEventListener('input', () => { if (!S.mexeu) { S.mexeu = true; avisarEquipe(); reiniciarInatividade(); } });
 aoEntrar.form = () => {
+  const livre = semReserva(); $('#form-topo').hidden = !livre; pintarIdioma();
   const sessao = S, r = S.reserva, p = S.atual, fila = S.pax.filter((x) => !x.feito);
   formulario = montarFormulario($('#formulario'), {
-    idioma: S.idioma, pax: p, totem: true, titulo: `${t('progresso', fila.indexOf(p) + 1, fila.length)} · ${nomePax(p)}`,
-    async aoSair() { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
-    aoAusente: marcarAusente,
+    idioma: S.idioma, pax: p, totem: true, valores: S.digitados, titulo: livre ? '' : `${t('progresso', fila.indexOf(p) + 1, fila.length)} · ${nomePax(p)}`,
+    async aoSair() { if (livre && !S.mexeu) location.href = './'; else if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
+    aoAusente: livre ? undefined : marcarAusente,
+    aoAvancar(d) { if (livre) { p.nome = `${d.primeiroNome} ${d.sobrenome}`.trim(); avisarEquipe(); } }, // a equipe já vê o nome
     aoPular() { p.formDepois = true; proximoOuConcluir(); }, // o envio falhou: assina no balcão (termo pendente)
     evitarCamera: () => (cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0]?.getSettings().deviceId : ''),
     async enviar(dados) {
@@ -404,7 +425,8 @@ async function ligarSelfie() {
 }
 aoEntrar.selfie = () => {
   const p = S.atual, fila = S.pax.filter((x) => !x.feito);
-  $('#selfie-progresso').textContent = t('progresso', fila.indexOf(p) + 1, fila.length);
+  $$('.btn-ausente').forEach((b) => { b.hidden = semReserva(); });
+  $('#selfie-progresso').textContent = semReserva() ? '' : t('progresso', fila.indexOf(p) + 1, fila.length);
   $('#selfie-pax').textContent = nomePax(p);
   if (p.foto) pintarSelfie('foto'); else ligarSelfie();
 };
@@ -467,7 +489,8 @@ function iniciarBalanca(extra = {}) {
 aoEntrar.pesagem = () => {
   const p = S.atual;
   const fila = S.pax.filter((x) => !x.feito);
-  $('#peso-progresso').textContent = t('progresso', fila.indexOf(p) + 1, fila.length);
+  $$('.btn-ausente').forEach((b) => { b.hidden = semReserva(); });
+  $('#peso-progresso').textContent = semReserva() ? '' : t('progresso', fila.indexOf(p) + 1, fila.length);
   $('#peso-pontos').innerHTML = fila.map((x) => `<i class="${x === p ? 'atual' : x.peso != null ? 'ok' : x.ausente ? 'pulado' : ''}"></i>`).join('');
   $('#peso-pax').textContent = nomePax(p);
   $('#peso-aviso').hidden = true;
@@ -636,13 +659,14 @@ async function concluir() {
 }
 
 function mostrarConclusao(d, indices) {
-  $('#conc-voo').textContent = `${d.produto} · ${t('voo')} ${t('as')} ${d.horario}`;
-  const linha = (p) => p.pendente ? `${t('procureBalcao')} — ${t('motivo_' + p.motivo)}` : `${t('aeronave')}: ${p.aeronaveNome}`;
+  const livre = semReserva();
+  $('#conc-voo').textContent = livre ? '' : `${d.produto} · ${t('voo')} ${t('as')} ${d.horario}`;
+  const linha = (p) => p.pendente ? `${t('procureBalcao')} — ${t('motivo_' + p.motivo)}` : p.aeronaveNome ? `${t('aeronave')}: ${p.aeronaveNome}` : '';
   $('#conc-pax').innerHTML = d.passageiros.map((p) => `
     <div class="linha-pax ${p.pendente || p.formPendente ? 'pend' : ''}"><strong>${esc(p.nome)}</strong>
       <span>${esc(linha(p))}${p.formPendente ? `<br><em>${esc(t('termoPendente'))}</em>` : ''}</span></div>`).join('');
   montarPulseiras(d.passageiros.map((p, i) => ({
-    nome: p.nome, produto: d.produto, horario: d.horario, orderNumber: d.orderNumber,
+    nome: p.nome, produto: livre ? '' : d.produto, horario: d.horario, orderNumber: d.orderNumber,
     qr: `VRCHECKIN|${d.orderNumber}|${S.reserva.item}|${indices[i]}`,
     destino: p.pendente ? 'PROCURE O BALCÃO' : p.aeronaveNome, alerta: p.pendente,
     termo: p.formPendente, peso: S.pax.find((x) => x.indice === indices[i])?.peso,
@@ -670,8 +694,8 @@ function montarPulseiras(lista) {
       <div class="p-qr">${svg}</div>
       <div class="p-texto">
         <div class="p-nome">${esc(b.nome)}</div>
-        <div class="p-linha">${esc(b.produto)} · ${esc(b.horario)} · ${esc(hoje)}</div>
-        <div class="p-linha"><b class="${b.alerta ? 'p-alerta' : ''}">${esc(b.destino || '')}</b> · ${esc(b.orderNumber)}${b.termo ? ' · TERMO PENDENTE' : ''}</div>
+        <div class="p-linha">${esc([b.produto, b.horario, hoje].filter(Boolean).join(' · '))}</div>
+        <div class="p-linha">${b.destino ? `<b class="${b.alerta ? 'p-alerta' : ''}">${esc(b.destino)}</b> · ` : ''}${esc(b.orderNumber)}${b.termo ? ' · TERMO PENDENTE' : ''}</div>
       </div>
       ${b.peso != null ? `<div class="p-peso">${esc(String(b.peso).replace('.', ','))}<small>kg</small></div>` : ''}
       <div class="p-marca">VERTICAL<br>RIO</div>
@@ -812,6 +836,6 @@ document.addEventListener('contextmenu', (e) => e.preventDefault()); // quiosque
 
 traduzir();
 rede();
-aoEntrar.inicio();
+ir('inicio');
 iniciarBalanca();
 carregarServidor();

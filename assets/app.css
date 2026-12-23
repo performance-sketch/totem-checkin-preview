@@ -133,6 +133,7 @@ h2 { font-size: 1.45rem; margin: 0; font-weight: 600; }
 .inicio-topo .marca { margin: 0; }
 .idiomas-mini { display: flex; gap: .4rem; background: #262626; padding: .35rem; border-radius: 999px; }
 .idiomas-mini .btn-idioma { min-width: 0; padding: .7rem 1.3rem; border-radius: 999px; font-size: 1.05rem; font-weight: 800; background: none; border: 0; color: #cfcfcf; display: block; }
+.inicio-topo[hidden] { display: none; } .tela #form-topo { margin: 0; flex: none; } [data-tela="form"]:not([data-passo="0"]) .idiomas-mini { visibility: hidden; }
 .idiomas-mini .btn-idioma.ativo { background: #fff; color: #0a0a0a; }
 [data-tela=inicio] .inicio-centro { gap: 1.2rem; }
 .camera { position: relative; width: min(34rem, 86vw); aspect-ratio: 4 / 3; border-radius: 26px; overflow: hidden; background: #000; border: 3px solid var(--linha); }
@@ -319,7 +320,7 @@ input.campo { width: 100%; font-family: inherit; letter-spacing: 0; -webkit-user
   .p-nome { font-size: 13pt; font-weight: 800; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-linha { font-size: 7.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-alerta { background: #000; color: #fff; padding: 0 1mm; }
-  .p-peso { flex: none; font-size: 24pt; font-weight: 800; line-height: 1; white-space: nowrap; border: .5mm solid #000; border-radius: 1.5mm; padding: 1.2mm 2mm; }
-  .p-peso small { font-size: 10pt; margin-left: .8mm; }
+  .p-peso { flex: none; font-size: 14pt; font-weight: 800; line-height: 1; white-space: nowrap; border: .3mm solid #000; border-radius: 1mm; padding: .8mm 1.4mm; }
+  .p-peso small { font-size: 7pt; margin-left: .5mm; }
   .p-marca { flex: none; font-size: 7pt; font-weight: 800; letter-spacing: .12em; text-align: right; line-height: 1.1; }
 }

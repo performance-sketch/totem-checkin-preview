@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231447"></script>
+  <script src="assets/api-simulada.js?v=202612231456"></script>
   <meta charset="utf-8">
   <script>/* um endereço só: a barra mostra sempre a raiz; recarregar volta para esta tela */ try { sessionStorage.setItem('vrTela', 'totem.html'); } catch {} history.replaceState(null, '', './');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -13,21 +13,21 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231447">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231447">
+  <link rel="stylesheet" href="assets/app.css?v=202612231456">
+  <link rel="stylesheet" href="assets/formulario.css?v=202612231456">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231447"></script>
+  <script type="module" src="assets/app.js?v=202612231456"></script>
 </head>
 <body>
-  <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234</div>
+  <div id="faixa-demo" hidden>PRÉVIA — só para teste · PIN 1234</div>
   <div id="faixa-rede" hidden></div>
 
   <main id="app">
     <!-- 1. Início: uma chave de busca OU o QR code do celular -->
     <section class="tela ativa" data-tela="inicio">
       <div class="inicio-topo">
-        <a class="link-logo" id="canto-config" href="./" aria-label="Vertical Rio: página inicial" draggable="false"><img class="marca" src="assets/logo.webp" alt="" draggable="false"></a>
+        <a class="link-logo canto-config" href="./" aria-label="Vertical Rio: página inicial" draggable="false"><img class="marca" src="assets/logo.webp" alt="" draggable="false"></a>
         <div class="idiomas-mini" role="group" aria-label="Idioma">
           <button class="btn-idioma ativo" data-idioma="pt">PT</button><button class="btn-idioma" data-idioma="en">EN</button><button class="btn-idioma" data-idioma="es">ES</button>
         </div>
@@ -70,7 +70,15 @@
     </section>
 
     <!-- 3. Formulário do passageiro (vai para o Jotform) -->
-    <section class="tela" data-tela="form"><div id="formulario"></div></section>
+    <section class="tela" data-tela="form">
+      <div class="inicio-topo" id="form-topo" hidden>
+        <a class="link-logo canto-config" href="./" aria-label="Vertical Rio: página inicial" draggable="false"><img class="marca" src="assets/logo.webp" alt="" draggable="false"></a>
+        <div class="idiomas-mini" role="group" aria-label="Idioma">
+          <button class="btn-idioma" data-idioma="pt">PT</button><button class="btn-idioma" data-idioma="en">EN</button><button class="btn-idioma" data-idioma="es">ES</button>
+        </div>
+      </div>
+      <div id="formulario"></div>
+    </section>
 
     <!-- 4. Não encontrada -->
     <section class="tela" data-tela="nada">

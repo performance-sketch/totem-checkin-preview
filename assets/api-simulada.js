@@ -286,10 +286,10 @@
   function lerAndamento(c) {
     const indice = c.indice == null ? null : Number(c.indice);
     if (!/^[a-z0-9]{8,32}$/.test(c.aparelho || "") || !ETAPAS.includes(c.etapa) || indice !== null && !(Number.isInteger(indice) && indice >= 0 && indice < 100)) throw new ErroHttp(400, "ETAPA", "Etapa inv\xE1lida");
-    return { aparelho: c.aparelho, etapa: c.etapa, indice };
+    return { aparelho: c.aparelho, etapa: c.etapa, indice, nome: String(c.nome || "").trim().slice(0, 80) };
   }
-  function montarAndamento({ etapa, indice }, reserva, origem, agora = /* @__PURE__ */ new Date()) {
-    const p2 = reserva.passageiros[indice ?? 0] || {}, nome = `${p2.primeiroNome || ""} ${p2.sobrenome || ""}`.trim();
+  function montarAndamento({ etapa, indice, nome: digitado }, reserva, origem, agora = /* @__PURE__ */ new Date()) {
+    const p2 = reserva.passageiros[indice ?? 0] || {}, nome = `${p2.primeiroNome || ""} ${p2.sobrenome || ""}`.trim() || (reserva.semReserva ? digitado || "Novo passageiro" : "");
     return {
       etapa,
       origem,
@@ -298,12 +298,26 @@
       numero: (indice ?? 0) + 1,
       total: reserva.passageiros.length,
       orderNumber: reserva.orderNumber,
+      semReserva: Boolean(reserva.semReserva),
       produto: reserva.produto,
       horario: reserva.horario,
       em: agora.toISOString()
     };
   }
   var aoVivo = (lista, agora = Date.now()) => lista.filter((x) => x && x.etapa !== "livre" && agora - new Date(x.em).getTime() < (x.etapa === "fim" ? FIM_MS : VALE_MS)).sort((a, b) => b.em.localeCompare(a.em));
+
+  // netlify/functions/_lib/avulso.mjs
+  var ehAvulso = (orderNumber) => /^SR-[0-9A-Z]{8}$/.test(String(orderNumber || ""));
+  function itemAvulso(orderNumber, data) {
+    const it = { indice: 0, produto: "Sem reserva", productCode: "", inicio: (/* @__PURE__ */ new Date(`${data}T12:00:00-03:00`)).toISOString(), pax: 1, participantes: [], semReserva: true };
+    return { it, r: { orderNumber, cliente: { nome: "", primeiroNome: "", sobrenome: "", idioma: "", telefone: "", email: "", pais: "" }, documentosReserva: [], itens: [it] } };
+  }
+  function conferirPesos(cfg, grupo) {
+    return grupo.pax.map(({ id, nome, peso }) => {
+      const motivo = !(peso >= cfg.pesoMinValidoKg) ? "PESO_INVALIDO" : peso > cfg.pesoMaxPassageiroKg ? "PESO_ACIMA_LIMITE" : "";
+      return { id, nome, ...motivo ? { pendente: true, motivo } : {} };
+    });
+  }
 
   // netlify/functions/_lib/consolidado.mjs
   function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, sessoes = [] }) {
@@ -354,7 +368,7 @@
       if (vistos.has(k) || !reg?.orderNumber) continue;
       for (const [i, ck] of Object.entries(reg.pax || {})) linhas.push(linha(`${reg.orderNumber}:${reg.item}:${i}`, {
         nome: ck.nome || `Passageiro ${Number(i) + 1}`,
-        horario: horaLocal(reg.inicio),
+        horario: reg.semReserva ? "" : horaLocal(reg.inicio),
         inicio: reg.inicio,
         produto: reg.produto,
         orderNumber: reg.orderNumber,
@@ -365,7 +379,7 @@
         pais: "",
         idioma: "",
         termo: Boolean(termos[k]?.pax?.[i]?.ok),
-        foraDaLista: true
+        foraDaLista: !reg.semReserva
       }, ck));
     }
     linhas.sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)) || a.orderNumber.localeCompare(b.orderNumber) || a.id.localeCompare(b.id, "en", { numeric: true }));
@@ -435,6 +449,7 @@
     return { orderNumber: m[1], item: Number(m[2]), data: `${m[3].slice(0, 4)}-${m[3].slice(4, 6)}-${m[3].slice(6)}`, feitos: m[4].split("").map(Number) };
   }
   function itemDe(o, i, data) {
+    if (ehAvulso(o) && Number(i) === 0) return itemAvulso(o, data);
     const r = reservas(data).find((x) => x.orderNumber === o);
     const it = r?.itens[i];
     if (!it) throw new Erro(404, "Reserva n\xE3o encontrada");
@@ -449,7 +464,8 @@
       item: it.indice,
       data,
       produto: it.produto,
-      horario: horaLocal(it.inicio),
+      semReserva: Boolean(it.semReserva),
+      horario: it.semReserva ? "" : horaLocal(it.inicio),
       titular: mascararNome(r.cliente.nome),
       passageiros: Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => {
         const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
@@ -545,10 +561,10 @@
       const pre = preDe(db, data, r.orderNumber, it.indice);
       const grupo = { orderNumber: r.orderNumber, pax: c.passageiros.map((p2) => ({ id: `${r.orderNumber}:${it.indice}:${p2.indice}`, nome: p2.nome, peso: Number(p2.peso), formPendente: !pre.pax[p2.indice] })) };
       const kS = `sessao/${data}/${it.productCode}/${it.inicio}`;
-      const x = alocar(db[kS], configDoProduto(frota_default, it.productCode), grupo);
-      db[kS] = { ...x.sessao, produto: it.produto, productCode: it.productCode, inicio: it.inicio };
+      const cp = configDoProduto(frota_default, it.productCode), x = it.semReserva ? { resultado: conferirPesos(cp, grupo) } : alocar(db[kS], cp, grupo);
+      if (!it.semReserva) db[kS] = { ...x.sessao, produto: it.produto, productCode: it.productCode, inicio: it.inicio };
       const kC = `checkin/${data}/${r.orderNumber}-${it.indice}`;
-      db[kC] ||= { orderNumber: r.orderNumber, item: it.indice, produto: it.produto, inicio: it.inicio, pax: {} };
+      db[kC] ||= { orderNumber: r.orderNumber, item: it.indice, produto: it.produto, inicio: it.inicio, semReserva: it.semReserva, pax: {} };
       c.passageiros.forEach((p2, i) => {
         db[kC].pax[p2.indice] = { ...x.resultado[i], peso: grupo.pax[i].peso, manual: Boolean(p2.manual), formPendente: grupo.pax[i].formPendente, em: (/* @__PURE__ */ new Date()).toISOString() };
       });
@@ -556,7 +572,7 @@
       return {
         orderNumber: r.orderNumber,
         produto: it.produto,
-        horario: horaLocal(it.inicio),
+        horario: it.semReserva ? "" : horaLocal(it.inicio),
         titular: mascararNome(r.cliente.nome),
         passageiros: x.resultado.map(({ nome, aeronaveNome, pendente, motivo }, i) => ({ nome, aeronaveNome, pendente, motivo, formPendente: grupo.pax[i].formPendente })),
         rezdy: { gravado: false }
@@ -589,7 +605,7 @@
       const db = ler();
       const sessoes = Object.entries(db).filter(([k]) => k.startsWith(`sessao/${data}/`)).map(([, s]) => ({ produto: s.produto, productCode: s.productCode, horario: horaLocal(s.inicio), inicio: s.inicio, ...resumoSessao(s) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
       const porReserva = (tipo) => Object.fromEntries(Object.entries(db).filter(([k]) => k.startsWith(`${tipo}/${data}/`)).map(([k, v]) => [k.split("/").slice(2).join("/"), v]));
-      return { data, sessoes, aviso: "", ...consolidar({ data, reservas: reservas(data), checkins: porReserva("checkin"), termos: porReserva("pre"), sessoes }) };
+      return { data, sessoes, aviso: "", ...consolidar({ data, reservas: url.searchParams.get("reservas") === "nao" ? [] : reservas(data), checkins: porReserva("checkin"), termos: porReserva("pre"), sessoes }) };
     }
   };
   var fetchOriginal = window.fetch.bind(window);

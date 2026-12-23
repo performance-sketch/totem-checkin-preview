@@ -38,7 +38,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
  * @param o { titulo (quem está preenchendo), aoAusente e aoPular (opcionais: botões "ausente" e, se o envio falhar, "assinar no balcão"), idioma, pax: {primeiroNome, sobrenome}, enviar(dados) → Promise, aoSair(), totem (sem preenchimento automático do navegador), evitarCamera(): deviceId da balança }
  * @returns { fechar() } desliga a câmera e apaga o que foi digitado
  */
-export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', enviar, aoSair, aoAusente, aoPular, totem = false, evitarCamera }) {
+export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', enviar, aoSair, aoAusente, aoPular, aoAvancar, valores = {}, totem = false, evitarCamera }) {
   const x = T[idioma] || T.pt, local = { pt: 'pt-BR', en: 'en', es: 'es' }[idioma] || 'pt-BR';
   let passo = 0, foto = '', stream = null, cameras = [], qual = -1, assinou = 0, aberto = true;
   const nomes = new Intl.DisplayNames([local], { type: 'region' });
@@ -80,7 +80,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
   const $ = (s) => el.querySelector(s), form = $('form'), secoes = [...form.querySelectorAll('section')], v = (n) => form.elements[n].value.trim();
 
   function mostrar(n) {
-    passo = n; if (n !== 2) desligar();
+    passo = n; if (n !== 2) desligar(); el.parentElement.dataset.passo = n;
     secoes.forEach((s, i) => { s.hidden = i !== n; });
     form.querySelectorAll('.f-progresso i').forEach((i, k) => i.classList.toggle('f-feito', k <= n));
     $('.f-num').textContent = x.passo(n + 1); $('.f-titulo').textContent = x.passos[n]; $('.f-principal').textContent = n === 2 ? x.enviar : x.continuar;
@@ -147,7 +147,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!conferir(passo)) return;
-    if (passo < 2) return mostrar(passo + 1);
+    if (passo < 2) { aoAvancar?.({ primeiroNome: v('primeiroNome'), sobrenome: v('sobrenome') }); return mostrar(passo + 1); }
     const b = $('.f-principal'); b.disabled = true; b.textContent = x.enviando; $('.f-geral').hidden = true;
     const dados = { assinatura: cv.toDataURL('image/png'), foto };
     for (const c of form.elements) if (c.name && c.name !== 'email2') dados[c.name] = c.value.trim();
@@ -158,6 +158,9 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
       else { $('.f-geral').textContent = x.erro; $('.f-geral').hidden = false; if (aoPular) $('.f-pular').hidden = false; }
     } finally { if (aberto) { b.disabled = false; b.textContent = passo === 2 ? x.enviar : x.continuar; } }
   });
+  for (const [n, valor] of Object.entries(valores)) if (form.elements[n]) form.elements[n].value = valor;
   mostrar(0);
-  return { fechar() { aberto = false; desligar(); foto = ''; el.innerHTML = ''; } };
+  // o que a pessoa já digitou (para trocar o idioma sem perder nada); os valores de fábrica ficam de fora
+  const digitados = () => Object.fromEntries([...form.elements].filter((c) => c.name && c.value && (c.options ? !c.selectedOptions[0]?.defaultSelected : c.value !== c.defaultValue)).map((c) => [c.name, c.value]));
+  return { digitados, fechar() { aberto = false; desligar(); foto = ''; el.innerHTML = ''; } };
 }

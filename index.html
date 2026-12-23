@@ -30,18 +30,14 @@
     main a:hover, main a:focus-visible, main a.preto { background: #0a0a0a; color: #fff; outline: none; }
     main a:hover span, main a:focus-visible span, main a.preto span { color: #cfcfcf; }
     main a.preto:hover, main a.preto:focus-visible { background: #333; }
-    main .antes { grid-column: 1 / -1; margin: 0; text-align: center; color: #666; }
-    main .antes a { display: inline-block; min-height: 0; padding: 10px 4px; border: 0; color: #0a0a0a; font-weight: 700; text-decoration: underline; }
-    main .antes a:hover, main .antes a:focus-visible { background: none; color: #0a0a0a; outline: 3px solid #0a0a0a; border-radius: 6px; }
     @media (max-width: 620px) { main { grid-template-columns: 1fr; } main a { min-height: 180px; } header { padding: 36px 24px; } }
   </style>
 </head>
 <body>
   <header><a class="logo" href="./" aria-label="Vertical Rio: página inicial"><img src="assets/logo.webp" alt=""></a></header>
   <main>
-    <a class="preto" href="totem.html"><strong>Passageiro</strong><span>Buscar a reserva, tirar a selfie, pesar e imprimir a pulseira.</span><em>Abrir check-in →</em></a>
+    <a class="preto" href="totem.html"><strong>Passageiro</strong><span>Preencher os dados, tirar a selfie, pesar e imprimir a pulseira.</span><em>Abrir check-in →</em></a>
     <a href="painel.html"><strong>Equipe</strong><span>Todos os passageiros do dia, pesos, termos e aeronaves. Pede PIN.</span><em>Abrir painel →</em></a>
-    <p class="antes">Ainda não chegou para o voo? <a href="celular.html">Adiante o formulário pelo celular</a></p>
   </main>
   <script>
     // abre sempre a versão mais nova de cada tela (a barra continua mostrando só o endereço principal)

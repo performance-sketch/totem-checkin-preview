@@ -1,7 +1,7 @@
 // Memória permanente das posições da câmera: toda posição em que o visor foi lido fica guardada neste aparelho.
 // Se a câmera mudar de lugar e voltar, ou o visor ficar difícil (reflexo, luz apagada), o totem testa todas elas antes
 // de procurar de novo. Só guarda as coordenadas dos dígitos na imagem: nenhuma foto e nenhum peso.
-import { cantosValidos } from './visor.js?v=202612231447';
+import { cantosValidos } from './visor.js?v=202612231456';
 
 const CHAVE = 'totemPosicoes', MAXIMO = 20, PERTO = 0.012; // PERTO: fração do quadro; abaixo disso é a mesma posição
 
