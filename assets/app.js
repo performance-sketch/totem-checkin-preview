@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231338';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231338';
-import { cantosValidos } from './visor.js?v=202612231338';
+import { TEXTOS } from './i18n.js?v=202612231340';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231340';
+import { cantosValidos } from './visor.js?v=202612231340';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -358,7 +358,7 @@ aoEntrar.pesagem = () => {
   $('#peso-pax').textContent = nomePax(p);
   $('#peso-aviso').hidden = true;
   $('#btn-pesar-de-novo').hidden = true;
-  $('#simulador').hidden = !(cfg.modo === 'simulador' || (cfg.modo === 'camera' && servidor.demo));
+  $('#simulador').hidden = cfg.modo !== 'simulador'; // só quando escolhido na configuração (teste sem balança)
   $('#anel').className = 'anel';
   $('#peso-icone').textContent = '⚖️';
   $('#peso-valor').textContent = '';
