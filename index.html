@@ -6,7 +6,7 @@
     // Um endereço só. Recarregou numa das telas: volta para ela. Abriu ou tocou na logo: mostra a entrada.
     try {
       const tela = sessionStorage.getItem('vrTela');
-      if (/^(totem|celular|painel)\.html$/.test(tela) && performance.getEntriesByType('navigation')[0]?.type === 'reload') location.replace(tela);
+      if (/^(totem|celular|painel)\.html$/.test(tela) && performance.getEntriesByType('navigation')[0]?.type === 'reload') location.replace(`${tela}?t=${Date.now()}`); // ?t= : nunca uma cópia antiga guardada pelo navegador
       else sessionStorage.removeItem('vrTela');
     } catch {}
   </script>
@@ -43,5 +43,10 @@
     <a href="painel.html"><strong>Equipe</strong><span>Todos os passageiros do dia, pesos, termos e aeronaves. Pede PIN.</span><em>Abrir painel →</em></a>
     <p class="antes">Ainda não chegou para o voo? <a href="celular.html">Adiante o formulário pelo celular</a></p>
   </main>
+  <script>
+    // abre sempre a versão mais nova de cada tela (a barra continua mostrando só o endereço principal)
+    const renovar = () => document.querySelectorAll('main a').forEach((a) => { a.href = `${a.getAttribute('href').split('?')[0]}?t=${Date.now()}`; });
+    renovar(); addEventListener('pageshow', renovar);
+  </script>
 </body>
 </html>

@@ -4,12 +4,12 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231442';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231442';
-import { cantosValidos } from './visor.js?v=202612231442';
-import { montarFormulario } from './formulario.js?v=202612231442';
-import { criarAndamento } from './andamento.js?v=202612231442';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231442';
+import { TEXTOS } from './i18n.js?v=202612231447';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231447';
+import { cantosValidos } from './visor.js?v=202612231447';
+import { montarFormulario } from './formulario.js?v=202612231447';
+import { criarAndamento } from './andamento.js?v=202612231447';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231447';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
