@@ -4,11 +4,12 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231439';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231439';
-import { cantosValidos } from './visor.js?v=202612231439';
-import { montarFormulario } from './formulario.js?v=202612231439';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231439';
+import { TEXTOS } from './i18n.js?v=202612231442';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231442';
+import { cantosValidos } from './visor.js?v=202612231442';
+import { montarFormulario } from './formulario.js?v=202612231442';
+import { criarAndamento } from './andamento.js?v=202612231442';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231442';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -50,6 +51,15 @@ async function api(rota, corpo, { metodo = corpo ? 'POST' : 'GET' } = {}) {
   return d;
 }
 
+// a equipe vê ao vivo quem está no totem e em que etapa
+const andamento = criarAndamento(api);
+function avisarEquipe() {
+  const etapa = { pessoas: 'confirmando', form: 'dados', selfie: 'selfie', pesagem: 'pesagem', concluido: 'fim' }[telaAtual];
+  if (telaAtual === 'processando') return; // entre duas etapas: mantém a última
+  const r = telaAtual === 'pessoas' ? S.resultados[S.escolhida] : S.reserva;
+  andamento(etapa && r ? { etapa, orderNumber: r.orderNumber, item: r.item, indice: telaAtual === 'pessoas' ? null : S.atual?.indice ?? null } : null);
+}
+
 // ── navegação ───────────────────────────────────────────────────────────────
 let telaAtual = 'inicio';
 const aoEntrar = {};
@@ -60,6 +70,7 @@ function ir(tela) {
   telaAtual = tela;
   traduzir();
   if (aoEntrar[tela]) aoEntrar[tela]();
+  avisarEquipe();
   reiniciarInatividade();
 }
 
@@ -309,23 +320,29 @@ aoEntrar.pessoas = () => {
     <div class="cartao pessoa ${p.feito ? 'feito' : ''}">
       <span class="pax-num">${p.feito ? '✓' : i + 1}</span>
       <div class="pax-nome"><strong>${esc(nomeCurto(p) || t('passageiro', i + 1))}</strong>${p.feito ? `<span><span class="chip ok">${esc(t('feito'))}</span></span>` : ''}</div>
-      ${p.formOk ? `<span class="chip ok">✓ ${esc(t('formRecebido'))}</span>` : !p.feito && (servidor.demo || servidor.jotform?.ativo) ? `<button class="btn-mini" data-form="${i}">${esc(t('preencherForm'))}</button>` : ''}
+      ${p.formOk ? `<span class="chip ok">✓ ${esc(t('formRecebido'))}</span>` : ''}
     </div>`).join('');
-  $$('#lista-pessoas [data-form]').forEach((b) => b.addEventListener('click', () => { S.formDe = Number(b.dataset.form); ir('form'); }));
+  $('#pessoas-depois').textContent = t(temFormulario() ? 'proximoPassoDados' : 'proximoPasso');
 };
 
-// formulário no próprio totem, para quem não preencheu no celular
+// dados de quem não preencheu no celular: primeira etapa de cada pessoa
+const temFormulario = () => Boolean(servidor.demo || servidor.jotform?.ativo);
 let formulario;
 aoEntrar.form = () => {
-  const sessao = S, r = S.resultados[S.escolhida], p = r.passageiros[S.formDe];
+  const sessao = S, r = S.reserva, p = S.atual, fila = S.pax.filter((x) => !x.feito);
   formulario = montarFormulario($('#formulario'), {
-    idioma: S.idioma, pax: p, totem: true, aoSair: () => ir('pessoas'),
+    idioma: S.idioma, pax: p, totem: true, titulo: `${t('progresso', fila.indexOf(p) + 1, fila.length)} · ${nomePax(p)}`,
+    async aoSair() { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
+    aoAusente: marcarAusente,
+    aoPular() { p.formDepois = true; proximoOuConcluir(); }, // o envio falhou: assina no balcão (termo pendente)
     evitarCamera: () => (cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0]?.getSettings().deviceId : ''),
     async enviar(dados) {
       const d = await api('totem-form', { orderNumber: r.orderNumber, item: r.item, indice: p.indice, dados });
       if (S !== sessao || telaAtual !== 'form') return; // voltou ao início enquanto enviava
-      (S.fotosForm ||= {})[p.indice] = dados.foto; // já aparece na tela da selfie, para não ter de tirar duas vezes
-      S.resultados[S.escolhida] = d.reserva; ir('pessoas');
+      const n = d.reserva.passageiros[p.indice];
+      p.primeiroNome = n.primeiroNome; p.sobrenome = n.sobrenome; p.nome = `${n.primeiroNome} ${n.sobrenome}`.trim();
+      p.formOk = true; p.foto = dados.foto; // já aparece na tela da selfie, para não ter de tirar duas vezes
+      proximoOuConcluir();
     },
   });
 };
@@ -339,7 +356,7 @@ const naFila = (p) => !p.feito && !p.ausente;
 
 function iniciarPesagem(r) {
   S.reserva = r;
-  S.pax = r.passageiros.map((p) => ({ ...p, nome: `${p.primeiroNome} ${p.sobrenome}`.trim(), peso: null, manual: false, ausente: false, foto: S.fotosForm?.[p.indice] || '', selfieOk: false }));
+  S.pax = r.passageiros.map((p) => ({ ...p, nome: `${p.primeiroNome} ${p.sobrenome}`.trim(), peso: null, manual: false, ausente: false, foto: '', selfieOk: false }));
   if (!S.pax.some(naFila)) {
     $('#nada-titulo').textContent = t('jaFeito');
     return ir('nada');
@@ -349,7 +366,8 @@ function iniciarPesagem(r) {
 
 function proximoOuConcluir() {
   const proximo = S.pax.find((p) => naFila(p) && p.peso == null);
-  if (proximo) { S.atual = proximo; return ir(cfg.selfie && !proximo.selfieOk ? 'selfie' : 'pesagem'); }
+  // fluxo direto de cada pessoa: dados → selfie → pesagem
+  if (proximo) { S.atual = proximo; return ir(temFormulario() && !proximo.formOk && !proximo.formDepois ? 'form' : cfg.selfie && !proximo.selfieOk ? 'selfie' : 'pesagem'); }
   concluir();
 }
 
@@ -474,8 +492,8 @@ aoSair.pesagem = () => { capturando = false; clearTimeout(timerLimite); };
 
 function aoLer(l) {
   if (telaAtual === 'config') { $('#leitura-teste').textContent = `${l.kg.toFixed(2)} kg ${l.estavelBalanca === true ? '(estável)' : l.estavelBalanca === false ? '(instável)' : ''}`; return; }
-  // durante a selfie o anterior desce: guarda que a balança esvaziou, para não mandar descer quem acabou de subir
-  if (telaAtual === 'selfie' && l.kg < estab.minimoKg) S.esvaziou = true;
+  // durante os dados e a selfie o anterior desce: guarda que a balança esvaziou, para não mandar descer quem acabou de subir
+  if (['form', 'selfie'].includes(telaAtual) && l.kg < estab.minimoKg) S.esvaziou = true;
   if (telaAtual !== 'pesagem' || !capturando) return;
   const r = estab.adicionar(l);
   if (precisaZerar) {
@@ -545,13 +563,14 @@ function balancaFalhou() {
 $('#btn-pesar-de-novo').addEventListener('click', () => { if (balanca?.status !== 'ok') iniciarBalanca(); aoEntrar.pesagem(); });
 $$('#simulador button').forEach((b) => b.addEventListener('click', () => balanca?.simular(Number(b.dataset.kg))));
 
-$$('.btn-ausente').forEach((b) => b.addEventListener('click', async () => {
+async function marcarAusente() {
   const p = S.atual;
   if (!(await confirmar(t('confirmarAusente', nomePax(p))))) return;
   p.ausente = true;
   if (!S.pax.some((x) => naFila(x))) return S.pax.some((x) => x.peso != null) ? concluir() : reiniciarTudo();
   proximoOuConcluir();
-}));
+}
+$$('.btn-ausente').forEach((b) => b.addEventListener('click', marcarAusente));
 $$('.btn-cancelar').forEach((b) => b.addEventListener('click', async () => { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); }));
 
 // plano B: atendente digita o peso (com PIN conferido no servidor)

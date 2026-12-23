@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231439"></script>
+  <script src="assets/api-simulada.js?v=202612231442"></script>
   <meta charset="utf-8">
   <script>/* um endereço só: a barra mostra sempre a raiz; recarregar volta para esta tela */ try { sessionStorage.setItem('vrTela', 'totem.html'); } catch {} history.replaceState(null, '', './');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -13,11 +13,11 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231439">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231439">
+  <link rel="stylesheet" href="assets/app.css?v=202612231442">
+  <link rel="stylesheet" href="assets/formulario.css?v=202612231442">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231439"></script>
+  <script type="module" src="assets/app.js?v=202612231442"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234</div>
@@ -65,7 +65,7 @@
     <section class="tela" data-tela="pessoas">
       <header class="topo"><button class="btn-voltar" data-acao="inicio" data-t="voltar"></button><div><div class="progresso" id="pessoas-voo"></div><h2 data-t="saoEssasPessoas"></h2></div></header>
       <div class="lista pessoas" id="lista-pessoas"></div>
-      <p class="sub" data-t="proximoPasso"></p>
+      <p class="sub" id="pessoas-depois"></p>
       <div class="acoes grandes"><button class="btn-sec btn-nao" id="btn-pessoas-nao" data-t="naoSao"></button><button class="btn-principal" id="btn-pessoas-sim" data-t="simSao"></button></div>
     </section>
 

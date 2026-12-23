@@ -279,6 +279,32 @@
     return d;
   }
 
+  // netlify/functions/_lib/andamento.mjs
+  var ETAPAS = ["confirmando", "dados", "selfie", "pesagem", "fim", "livre"];
+  var VALE_MS = 5 * 6e4;
+  var FIM_MS = 6e4;
+  function lerAndamento(c) {
+    const indice = c.indice == null ? null : Number(c.indice);
+    if (!/^[a-z0-9]{8,32}$/.test(c.aparelho || "") || !ETAPAS.includes(c.etapa) || indice !== null && !(Number.isInteger(indice) && indice >= 0 && indice < 100)) throw new ErroHttp(400, "ETAPA", "Etapa inv\xE1lida");
+    return { aparelho: c.aparelho, etapa: c.etapa, indice };
+  }
+  function montarAndamento({ etapa, indice }, reserva, origem, agora = /* @__PURE__ */ new Date()) {
+    const p2 = reserva.passageiros[indice ?? 0] || {}, nome = `${p2.primeiroNome || ""} ${p2.sobrenome || ""}`.trim();
+    return {
+      etapa,
+      origem,
+      id: `${reserva.orderNumber}:${reserva.item}:${indice ?? 0}`,
+      nome: nome || `Passageiro ${(indice ?? 0) + 1}`,
+      numero: (indice ?? 0) + 1,
+      total: reserva.passageiros.length,
+      orderNumber: reserva.orderNumber,
+      produto: reserva.produto,
+      horario: reserva.horario,
+      em: agora.toISOString()
+    };
+  }
+  var aoVivo = (lista, agora = Date.now()) => lista.filter((x) => x && x.etapa !== "livre" && agora - new Date(x.em).getTime() < (x.etapa === "fim" ? FIM_MS : VALE_MS)).sort((a, b) => b.em.localeCompare(a.em));
+
   // netlify/functions/_lib/consolidado.mjs
   function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, sessoes = [] }) {
     const lugar = /* @__PURE__ */ new Map();
@@ -429,7 +455,7 @@
         const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
         const ja = feito?.pax?.[i];
         const f = pre.pax[i];
-        return { indice: i, primeiroNome: f?.primeiroNome || p2.primeiroNome || "", sobrenome: f?.sobrenome || p2.sobrenome || "", formOk: Boolean(f), feito: Boolean(ja) && !refazSempre(r.orderNumber), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
+        return { indice: i, primeiroNome: f?.primeiroNome || p2.primeiroNome || "", sobrenome: f?.sobrenome || p2.sobrenome || "", formOk: Boolean(f) && !(refazSempre(r.orderNumber) && ja && ja.em >= (f.em || "")), feito: Boolean(ja) && !refazSempre(r.orderNumber), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
       })
     };
   }
@@ -437,7 +463,7 @@
     const db = ler();
     const k = `pre/${data}/${o}-${i}`;
     db[k] = db[k] || { pax: {} };
-    for (const x of indices) db[k].pax[x] = { ok: true, ...extra[x] || db[k].pax[x] || {} };
+    for (const x of indices) db[k].pax[x] = { ok: true, em: (/* @__PURE__ */ new Date()).toISOString(), ...extra[x] || db[k].pax[x] || {} };
     gravar(db);
   };
   var rotas = {
@@ -497,6 +523,16 @@
       const todos = Array.from({ length: Math.max(it.pax, it.participantes.length) }, (_, i) => i);
       return { token: token(c.orderNumber, 0, data, todos) };
     },
+    "POST andamento": (c) => {
+      const a = lerAndamento(c), q = c.acesso ? lerToken(c.acesso) : c, data = q.data || hojeLocal(), { r, it } = itemDe(q.orderNumber, Number(q.item), data), db = ler();
+      db[`agora/${hojeLocal()}/${a.aparelho}`] = montarAndamento(a, montar(r, it, data), c.acesso ? "Celular" : "Totem");
+      gravar(db);
+      return { ok: true };
+    },
+    "GET agora": (_c, _url, headers) => {
+      if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
+      return { agora: aoVivo(Object.entries(ler()).filter(([k]) => k.startsWith(`agora/${hojeLocal()}/`)).map(([, v]) => v)) };
+    },
     "POST pin": (c) => {
       if (c.pin !== PIN) throw new Erro(403, "PIN incorreto", "PIN");
       return { ok: true };
@@ -530,6 +566,8 @@
     "POST foto": (c) => {
       const k = `previa-foto/${hojeLocal()}/${c.orderNumber}:${Number(c.item)}:${Number(c.indice)}`;
       const salvar = () => localStorage.setItem(k, String(c.foto || ""));
+      const limite = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      Object.keys(localStorage).filter((x) => x.startsWith("previa-foto/") && x.split("/")[1] < limite).forEach((x) => localStorage.removeItem(x));
       try {
         salvar();
       } catch {

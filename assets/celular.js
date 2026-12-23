@@ -1,4 +1,5 @@
-import { montarFormulario } from './formulario.js?v=202612231439';
+import { montarFormulario } from './formulario.js?v=202612231442';
+import { criarAndamento } from './andamento.js?v=202612231442';
 
 // Check-in pelo celular: acha a reserva → cada passageiro preenche o formulário → QR code para o totem.
 const T = {
@@ -134,10 +135,11 @@ $('#btn-qr').addEventListener('click', () => ir('qr'));
 $('#btn-outra').addEventListener('click', () => { S.acesso = null; S.reserva = null; guardar(); ir('buscar'); });
 
 // ── 3. formulário ──
+const andamento = criarAndamento(api);
 let formulario;
 function abrirForm(p) {
   if (!servidor.demo && !servidor.jotform?.ativo) { $('#aviso-form').textContent = t('semForm'); $('#aviso-form').hidden = false; return; }
-  ir('form');
+  ir('form'); andamento({ etapa: 'dados', acesso: S.acesso, indice: p.indice });
   formulario = montarFormulario($('#formulario'), {
     idioma: S.idioma, pax: p, aoSair: () => ir('passageiros'),
     async enviar(dados) {
@@ -148,7 +150,7 @@ function abrirForm(p) {
     },
   });
 }
-function sairForm() { formulario?.fechar(); formulario = null; }
+function sairForm() { formulario?.fechar(); formulario = null; andamento(null); }
 
 // ── 4. QR code ──
 let qrAtual;

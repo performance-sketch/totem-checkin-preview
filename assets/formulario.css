@@ -5,6 +5,7 @@
 .f-topo { display: flex; justify-content: space-between; align-items: center; } .f-num { color: #666; }
 .f-voltar { background: none; min-height: 44px; padding: 0 12px 0 0; font-size: 17px; }
 .f-progresso { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .f-progresso i { height: 4px; border-radius: 2px; background: #dcdcdc; } .f-progresso i.f-feito { background: #0a0a0a; }
+.f-quem { margin: 0; font-weight: 700; } .f-ausente, .f-pular { align-self: center; }
 .f-form h2 { font-size: 28px; line-height: 1.2; margin: 0; outline: none; } .f-texto { margin: 0; color: #444; }
 .f-form fieldset { border: 0; border-top: 1px solid #dcdcdc; margin: 0; padding: 16px 0 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; } .f-form legend { padding: 0 10px 0 0; font-weight: 700; }
 .f-form fieldset.f-tel { display: grid; grid-template-columns: minmax(0, 134px) minmax(0, 1fr); gap: 14px; }

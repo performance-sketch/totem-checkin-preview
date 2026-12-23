@@ -3,7 +3,7 @@
 const TERMOS_URL = 'https://www.verticalrio.com/en/terms-conditions/';
 const T = {
   pt: {
-    passos: ['Seus dados', 'Contato de emergência', 'Termo, assinatura e foto'], passo: (a) => `Passo ${a} de 3`, continuar: 'Continuar', voltar: 'Voltar', enviar: 'Enviar formulário', enviando: 'Enviando…',
+    passos: ['Seus dados', 'Contato de emergência', 'Termo, assinatura e foto'], passo: (a) => `Passo ${a} de 3`, continuar: 'Continuar', voltar: 'Voltar', enviar: 'Enviar formulário', enviando: 'Enviando…', pular: 'Continuar e assinar no balcão', ausente: 'Passageiro ausente',
     primeiroNome: 'Nome', sobrenome: 'Sobrenome', passaporte: 'Passaporte', passaporteDica: 'Brasileiros podem usar RG ou CPF.', telefone: 'Telefone', telPais: 'Código do país', numero: 'Número com DDD', email: 'E-mail', email2: 'Confirme o e-mail', instagram: 'Instagram', opcional: 'opcional',
     nascimento: 'Data de nascimento', endereco: 'Endereço', rua: 'Rua e número', complemento: 'Complemento', cidade: 'Cidade', estado: 'Estado', cep: 'CEP', pais: 'País', escolha: 'Escolha',
     emTexto: 'Informe alguém de confiança que não vai participar do voo.', emNome: 'Nome completo', emRelacao: 'Relação com você', emRelacaoDica: 'Por exemplo: mãe, marido, amiga.',
@@ -12,7 +12,7 @@ const T = {
     termo: ['Declaro que vou participar de um voo de helicóptero, promovido pela Vertical Rio Serviços de Turismo LTDA, CNPJ 48.329.091/0001-30, e operado por um Operador Aéreo certificado pela ANAC, por minha livre vontade, e que estou física e clinicamente apto(a) para o voo.', 'Declaro que li e concordo com os termos e condições de prestação de serviços disponíveis em {link}.', 'Declaro que, conforme os Termos e Condições, estou ciente de que, independentemente da rota contratada, certos pontos podem ter limitações de visibilidade e restrições de voo por razões operacionais.', 'Declaro que participarei da instrução de segurança antes da atividade e que esclarecerei todas as minhas dúvidas sobre ela, sobre os procedimentos normais e sobre os procedimentos de emergência.', 'Autorizo a Vertical Rio a utilizar as imagens cedidas e/ou compartilhadas, assim como meu nome e minha imagem pessoal, em redes sociais e/ou outras mídias, com ou sem fins lucrativos, sem notificação prévia e com uso irrestrito, sem remuneração por colaboração e/ou participação pessoal. O uso das imagens, produções audiovisuais e nome deve ocorrer somente nos limites aqui estabelecidos, desde que não haja distorção de sua finalidade.'],
   },
   en: {
-    passos: ['Your details', 'Emergency contact', 'Declaration, signature and photo'], passo: (a) => `Step ${a} of 3`, continuar: 'Continue', voltar: 'Back', enviar: 'Submit form', enviando: 'Sending…',
+    passos: ['Your details', 'Emergency contact', 'Declaration, signature and photo'], passo: (a) => `Step ${a} of 3`, continuar: 'Continue', voltar: 'Back', enviar: 'Submit form', enviando: 'Sending…', pular: 'Continue and sign at the front desk', ausente: 'Passenger not here',
     primeiroNome: 'First name', sobrenome: 'Last name', passaporte: 'Passport', passaporteDica: 'Passport number.', telefone: 'Phone', telPais: 'Country code', numero: 'Phone number', email: 'Email', email2: 'Confirm your email', instagram: 'Instagram', opcional: 'optional',
     nascimento: 'Birth date', endereco: 'Home address', rua: 'Street address', complemento: 'Address line 2', cidade: 'City', estado: 'State / Province', cep: 'Postal / ZIP code', pais: 'Country', escolha: 'Please select',
     emTexto: 'Enter the contact information of someone you trust and won’t be participating in the activity.', emNome: 'Full name', emRelacao: 'Relationship to you', emRelacaoDica: 'For example: mother, husband, friend.',
@@ -21,7 +21,7 @@ const T = {
     termo: ['I declare I’m about to participate in a helicopter flight, promoted by Vertical Rio Serviços de Turismo LTDA, CNPJ 48.329.091/0001-30 and operated by an ANAC-certified Air Operator, by my own will and I’m physically and clinically able to the flight.', 'I declare that I have read and agree with the terms and conditions on the provision of services available at {link}.', 'I declare that, as stated in the Terms and Conditions, I am aware that, regardless of the contracted route, certain points may have visibility limitations and flight restrictions due to operational reasons.', 'I declare that I will participate in the safety briefing prior to the activity and that I will clarify all my questions related to it, to the normal procedures and to the emergency procedures.', 'I allow Vertical Rio to make use of the assigned images and/or shared images, as well as my name and personal image; in social media and/or other media, profit or non-profit, without prior notification and with unrestricted use, without remuneration for collaboration and/or personal participation. The use of the images, audiovisual productions and name, should occur only within the limits established here, provided that there is no distortion of its purpose.'],
   },
   es: {
-    passos: ['Sus datos', 'Contacto de emergencia', 'Declaración, firma y foto'], passo: (a) => `Paso ${a} de 3`, continuar: 'Continuar', voltar: 'Volver', enviar: 'Enviar formulario', enviando: 'Enviando…',
+    passos: ['Sus datos', 'Contacto de emergencia', 'Declaración, firma y foto'], passo: (a) => `Paso ${a} de 3`, continuar: 'Continuar', voltar: 'Volver', enviar: 'Enviar formulario', enviando: 'Enviando…', pular: 'Continuar y firmar en el mostrador', ausente: 'Pasajero ausente',
     primeiroNome: 'Nombre', sobrenome: 'Apellido', passaporte: 'Pasaporte', passaporteDica: 'Número de pasaporte.', telefone: 'Teléfono', telPais: 'Código de país', numero: 'Número con código de área', email: 'E-mail', email2: 'Confirme el e-mail', instagram: 'Instagram', opcional: 'opcional',
     nascimento: 'Fecha de nacimiento', endereco: 'Dirección', rua: 'Calle y número', complemento: 'Complemento', cidade: 'Ciudad', estado: 'Estado / Provincia', cep: 'Código postal', pais: 'País', escolha: 'Elija',
     emTexto: 'Indique a alguien de confianza que no participará en el vuelo.', emNome: 'Nombre completo', emRelacao: 'Relación con usted', emRelacaoDica: 'Por ejemplo: madre, esposo, amiga.',
@@ -35,10 +35,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /**
  * Monta o formulário em `el`.
- * @param o { idioma, pax: {primeiroNome, sobrenome}, enviar(dados) → Promise, aoSair(), totem (sem preenchimento automático do navegador), evitarCamera(): deviceId da balança }
+ * @param o { titulo (quem está preenchendo), aoAusente e aoPular (opcionais: botões "ausente" e, se o envio falhar, "assinar no balcão"), idioma, pax: {primeiroNome, sobrenome}, enviar(dados) → Promise, aoSair(), totem (sem preenchimento automático do navegador), evitarCamera(): deviceId da balança }
  * @returns { fechar() } desliga a câmera e apaga o que foi digitado
  */
-export function montarFormulario(el, { idioma = 'pt', pax = {}, enviar, aoSair, totem = false, evitarCamera }) {
+export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', enviar, aoSair, aoAusente, aoPular, totem = false, evitarCamera }) {
   const x = T[idioma] || T.pt, local = { pt: 'pt-BR', en: 'en', es: 'es' }[idioma] || 'pt-BR';
   let passo = 0, foto = '', stream = null, cameras = [], qual = -1, assinou = 0, aberto = true;
   const nomes = new Intl.DisplayNames([local], { type: 'region' });
@@ -49,6 +49,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, enviar, aoSair, 
   el.innerHTML = `<form class="f-form" novalidate>
     <div class="f-topo"><button type="button" class="f-voltar">‹ ${x.voltar}</button><span class="f-num"></span></div>
     <div class="f-progresso"><i></i><i></i><i></i></div>
+    ${titulo ? `<p class="f-quem">${esc(titulo)}</p>` : ''}
     <h2 class="f-titulo" tabindex="-1"></h2>
     <section>
       <div class="f-dupla">${campo('primeiroNome', x.primeiroNome, `maxlength="40" value="${esc(pax.primeiroNome)}" ${auto('given-name')}`)}${campo('sobrenome', x.sobrenome, `maxlength="60" value="${esc(pax.sobrenome)}" ${auto('family-name')}`)}</div>
@@ -74,6 +75,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, enviar, aoSair, 
     </section>
     <p class="f-geral" role="alert" hidden></p>
     <button class="f-principal" type="submit"></button>
+    ${aoPular ? `<button class="f-sec f-pular" type="button" hidden>${x.pular}</button>` : ''}${aoAusente ? `<button class="f-sec f-ausente" type="button">${x.ausente}</button>` : ''}
   </form>`;
   const $ = (s) => el.querySelector(s), form = $('form'), secoes = [...form.querySelectorAll('section')], v = (n) => form.elements[n].value.trim();
 
@@ -139,6 +141,8 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, enviar, aoSair, 
   $('.f-arquivo input').onchange = async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const b = await createImageBitmap(a); guardarFoto(b, b.width, b.height); } catch { marcar('foto', x.semCamera); } };
 
   form.addEventListener('input', (e) => { const n = e.target.name; if (n && $(`.f-${n}`)?.classList.contains('ruim')) marcar(n, ''); });
+  if (aoPular) $('.f-pular').onclick = () => aoPular();
+  if (aoAusente) $('.f-ausente').onclick = () => aoAusente();
   $('.f-voltar').onclick = () => (passo ? mostrar(passo - 1) : aoSair());
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -151,7 +155,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, enviar, aoSair, 
       if (!aberto) return;
       const n = /^CAMPO_(\w+)$/.exec(err.codigo || '')?.[1], c = n && $(`.f-${n}`);
       if (c) { mostrar(secoes.findIndex((s) => s.contains(c))); marcar(n, x.erroCampo); c.scrollIntoView({ block: 'center' }); }
-      else { $('.f-geral').textContent = x.erro; $('.f-geral').hidden = false; }
+      else { $('.f-geral').textContent = x.erro; $('.f-geral').hidden = false; if (aoPular) $('.f-pular').hidden = false; }
     } finally { if (aberto) { b.disabled = false; b.textContent = passo === 2 ? x.enviar : x.continuar; } }
   });
   mostrar(0);

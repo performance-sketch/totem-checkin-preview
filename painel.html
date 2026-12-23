@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231439"></script>
+  <script src="assets/api-simulada.js?v=202612231442"></script>
   <meta charset="utf-8">
   <script>/* um endereço só: a barra mostra sempre a raiz; recarregar volta para esta tela */ try { sessionStorage.setItem('vrTela', 'painel.html'); } catch {} history.replaceState(null, '', './');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -38,6 +38,8 @@
     .barra { height:6px; background:#e4e4e4; border-radius:3px; overflow:hidden; margin:8px 0; } .barra i { display:block; height:100%; background:#0a0a0a; } .aero td { padding:7px 0; }
     dialog { border:0; border-radius:16px; padding:26px; width:min(560px,94vw); color:inherit; } dialog::backdrop { background:rgba(0,0,0,.6); } dialog h2 { margin:0 0 14px; font-size:24px; }
     .selfie { width:150px; aspect-ratio:3/4; object-fit:cover; border-radius:12px; border:1px solid var(--linha); display:block; margin:0 0 14px; }
+    .agora h2 { font-size:18px; margin:0 0 10px; } .agora .grade { margin:0; } .vivo { border:2px solid #0a0a0a; border-radius:14px; padding:14px 16px; } .vivo strong { display:block; font-size:20px; line-height:1.25; overflow-wrap:anywhere; }
+    .etapas { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; list-style:none; margin:12px 0 0; padding:0; font-size:13px; color:var(--suave); } .etapas li { border-top:4px solid #dcdcdc; padding-top:5px; } .etapas .ok { border-color:#0a0a0a; } .etapas .ja { border-color:var(--ok); color:var(--ok); font-weight:700; }
     dl { display:grid; grid-template-columns:140px 1fr; margin:0 0 18px; } dt, dd { margin:0; padding:8px 0; border-bottom:1px solid var(--linha); overflow-wrap:anywhere; } dt { color:var(--suave); }
     @media (max-width:1000px) { .totais { grid-template-columns:repeat(3,1fr); } .totais div:nth-child(3) { border-right:0; } .totais div:nth-child(-n+3) { border-bottom:1px solid var(--linha); } main { padding:16px; } .largo { display:none; } }
     @media (max-width:560px) { .totais { grid-template-columns:1fr 1fr; } .medio { display:none; } dl { grid-template-columns:110px 1fr; } header h1 { font-size:15px; } header { padding:10px 16px; gap:12px; } header img { height:30px; } .filtros > * { flex:1 1 auto; min-width:0; max-width:100%; } .filtros input[type=search] { flex-basis:100%; } .abas button { flex:1; } input, select { font-size:16px; } th, td { padding-left:6px; padding-right:6px; } }
@@ -58,6 +60,7 @@
         <span class="msg" id="hora" style="margin-right:auto"></span><button id="csv">Baixar planilha</button>
       </div>
       <p class="aviso" id="aviso" hidden></p>
+      <section class="agora" id="agora" aria-live="polite"></section>
       <div class="totais" id="totais"></div>
       <div class="filtros" id="filtros"><input type="search" id="busca" placeholder="Nome, reserva, telefone ou documento" aria-label="Buscar passageiro">
         <select id="situacao" aria-label="Situação"><option value="">Todas as situações</option><option value="falta">Não chegou</option><option value="feito">Check-in feito</option><option value="pendente">Resolver no balcão</option><option value="termo">Termo pendente</option></select>
@@ -94,6 +97,18 @@
       $('#voo').value = voos.some(([k]) => k === antes) ? antes : '';
       desenhar(); return true;
     }
+    // ao vivo: quem está fazendo o check-in agora
+    const ETAPAS = [['dados', 'Dados'], ['selfie', 'Selfie'], ['pesagem', 'Pesagem'], ['fim', 'Concluído']];
+    let vivoAntes = '';
+    async function acompanhar() {
+      if (!pin || !dados || document.hidden) return;
+      const eHoje = $('#data').value === hoje(), r = eHoje && await fetch('/api/agora', { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } }).catch(() => null);
+      if (eHoje && !r?.ok) return; // sem rede: mantém o último
+      const l = eHoje ? (await r.json()).agora : [], k = l.map((x) => `${x.id}${x.etapa}`).join();
+      $('#agora').innerHTML = l.length ? `<h2>Fazendo o check-in agora</h2><div class="grade">${l.map((x) => { const n = ETAPAS.findIndex(([e]) => e === x.etapa); return `<div class="vivo"><strong>${esc(x.nome)}</strong><span class="cinza">${x.etapa === 'confirmando' ? 'Confirmando a reserva' : `Passageiro ${esc(x.numero)} de ${esc(x.total)}`} · ${esc(x.horario)} · ${esc(x.orderNumber)} · ${esc(x.origem)}</span><ol class="etapas">${ETAPAS.map(([e, nome], i) => `<li class="${i < n || x.etapa === 'fim' ? 'ok' : i === n ? 'ja' : ''}"${i === n ? ' aria-current="step"' : ''}>${nome}</li>`).join('')}</ol></div>`; }).join('')}</div>` : '';
+      if (k !== vivoAntes) { vivoAntes = k; carregar(); } // mudou de etapa: a lista também mudou
+    }
+    setInterval(acompanhar, 3000);
     const simples = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     function filtrados() {
       const t = simples($('#busca').value).trim(), num = t.replace(/\D/g, ''), sit = $('#situacao').value, voo = $('#voo').value;
