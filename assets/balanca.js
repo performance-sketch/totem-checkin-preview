@@ -4,8 +4,8 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231328';
-import { localizar } from './localizador.js?v=202612231328';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231332';
+import { localizar } from './localizador.js?v=202612231332';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
@@ -144,7 +144,7 @@ export class Balanca extends EventTarget {
     this.video = video;
     this._status('ok');
     const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
-    const rep = new Repeticao(3);
+    const rep = new Repeticao(2);
     let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null;
     const pinta = (a, w = a.w, h = a.h) => { tela.width = w; tela.height = h; c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, w, h); return c.getImageData(0, 0, w, h); };
     this._timer = setInterval(() => {
@@ -206,14 +206,14 @@ export class Balanca extends EventTarget {
 }
 
 /**
- * Quando alguém sobe (o visor fica azul ou aparece peso), espera 1 s para a pessoa se acomodar e só então conta.
- * O peso só vale depois de ficar estável por 1 s seguido. Oscilação de até 1 kg é ignorada (a pessoa nunca
+ * Quando alguém sobe (o visor fica azul ou aparece peso), espera 0,2 s e só então conta.
+ * O peso só vale depois de ficar estável por 0,8 s seguidos (com o atraso da câmera, cerca de 1,3 s no total). Oscilação de até 1 kg é ignorada (a pessoa nunca
  * fica imóvel) e o resultado é o quilo inteiro, sem as
  * casas depois da vírgula, pela mediana das leituras desse segundo.
  * Mexeu, a balança marcou instável ou as leituras pararam: a contagem recomeça.
  */
 export class Estabilizador {
-  constructor({ esperaMs = 1000, estavelMs = 1000, toleranciaKg = 1, minimoKg = 25, amostras = 3, pausaMaxMs = 800 } = {}) { Object.assign(this, { esperaMs, estavelMs, toleranciaKg, minimoKg, amostras, pausaMaxMs }); this.limpar(); }
+  constructor({ esperaMs = 200, estavelMs = 800, toleranciaKg = 1, minimoKg = 25, amostras = 3, pausaMaxMs = 600 } = {}) { Object.assign(this, { esperaMs, estavelMs, toleranciaKg, minimoKg, amostras, pausaMaxMs }); this.limpar(); }
   limpar() { this.lista = []; this.subiuEm = null; }
   /** O visor acendeu: a espera começa a contar daqui, mesmo antes de o número aparecer. */
   subiu(em = Date.now()) { this.subiuEm ??= em; }

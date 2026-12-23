@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231328';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231328';
-import { cantosValidos } from './visor.js?v=202612231328';
+import { TEXTOS } from './i18n.js?v=202612231332';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231332';
+import { cantosValidos } from './visor.js?v=202612231332';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -388,7 +388,7 @@ function aoLer(l) {
   if (r.estado === 'vazia') { anel.className = 'anel'; $('#peso-valor').textContent = ''; return; }
   $('#peso-valor').textContent = cfg.mostrarPeso ? `${Math.floor(r.kg)} kg` : '';
   if (r.estado === 'medindo') {
-    // parado: o círculo enche até completar 1 s; mexendo: volta a girar
+    // parado: o círculo enche até completar o tempo estável; mexendo: volta a girar
     anel.className = r.progresso > 0.15 ? 'anel firme' : 'anel medindo';
     anel.style.setProperty('--p', `${Math.round(r.progresso * 100)}%`);
     $('#peso-msg').textContent = t('estabilizando'); return; }
