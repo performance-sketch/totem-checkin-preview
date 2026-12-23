@@ -1,7 +1,7 @@
 // Procura a fileira de dígitos do visor numa área grande da imagem, sem marcação prévia.
 // 1) separa os traços do fundo; 2) agrupa manchas de mesma altura lado a lado (os dígitos);
 // 3) calcula a posição das 5 casas e só aceita se o leitor (visor.js) conseguir ler sem dúvida nenhuma.
-import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231314';
+import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231328';
 
 /** Manchas ligadas (retângulos) dos pontos que se destacam do fundo em volta. */
 function manchas(cinza, w, h, integral, { janela, corte, uniao, sinal }) {
@@ -59,7 +59,7 @@ function fileiras(caixas, minimo, maximo) {
       const u = g[g.length - 1];
       if (c.x0 < u.x1 - u.alt * 0.1 || c === u) continue;
       if (c.x1 - u.x1 > u.alt * 1.3) break;
-      if (Math.abs(c.alt - u.alt) < u.alt * 0.16 && Math.abs(c.y0 - u.y0) < u.alt * 0.25) g.push(c);
+      if (Math.abs(c.alt - u.alt) < u.alt * 0.24 && Math.abs(c.y0 - u.y0) < u.alt * 0.25) g.push(c);
     }
     if (g.length >= minimo && g.length <= maximo) saida.push(g);
   }
@@ -72,6 +72,7 @@ function fileiras(caixas, minimo, maximo) {
  */
 export function localizar({ cinza, w, h }, opcoes = {}) {
   const o = { ...VISOR_PADRAO, ...opcoes }, n = Number(o.visorDigitos), minimo = Number(o.visorCasas) + 1;
+  const fim = performance.now() + (o.limiteMs || Infinity); // não segura a tela: o resto fica para o próximo quadro
   const sinal = o.visorCor === 'claro' ? 1 : -1, W = w + 1;
   const integral = new Float64Array(W * (h + 1));
   for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { s += cinza[y * w + x]; integral[(y + 1) * W + x + 1] = integral[y * W + x + 1] + s; } }
@@ -84,25 +85,31 @@ export function localizar({ cinza, w, h }, opcoes = {}) {
       if (passo.erro > passo.a * 0.14 || passo.a < alt * 0.4 || passo.a > alt * 1.3) continue;
       const cima = reta(g.map((c) => [(c.x0 + c.x1) / 2, c.y0])), baixo = reta(g.map((c) => [(c.x0 + c.x1) / 2, c.y1]));
       if (Math.max(cima.erro, baixo.erro) > alt * 0.12 || Math.abs(cima.a) > 0.35) continue;
-      // 1, 4 e 7 são um pouco mais baixos: as retas passam pelos dígitos mais altos da fileira
-      cima.b += Math.min(...g.map((c) => c.y0 - (cima.a * (c.x0 + c.x1) / 2 + cima.b)));
-      baixo.b += Math.max(...g.map((c) => c.y1 - (baixo.a * (c.x0 + c.x1) / 2 + baixo.b)));
-      const direita = passo.a * (g.length - 1) + passo.b, medida = Math.max(...g.map((c) => c.larg));
+      // 1, 4 e 7 são mais baixos: as retas passam pelos dígitos mais altos, e a inclinação medida pode enganar
+      // (por isso testa também a fileira reta)
+      const retas = (ac, ab) => [{ a: ac, b: Math.min(...g.map((c) => c.y0 - ac * (c.x0 + c.x1) / 2)) }, { a: ab, b: Math.max(...g.map((c) => c.y1 - ab * (c.x0 + c.x1) / 2)) }];
+      const medio = (cima.a + baixo.a) / 2;
+      const hipoteses = [retas(cima.a, baixo.a), ...(Math.abs(medio) < 0.12 ? [retas(0, 0)] : []), retas(medio, medio)];
+      const medida = Math.max(...g.map((c) => c.larg));
       let melhor = null;
-      for (const incl of [0, 0.06, 0.12, 0.18]) {
+      // o último dígito pode estar grudado na borda escura do visor e não aparecer no grupo: tenta uma casa a mais
+      for (const [cima, baixo] of hipoteses) if (!(melhor?.leitura.nitidez > 0.5) && performance.now() < fim) for (const extra of g.length < n ? [0, 1] : [0]) for (const aj of [1, 1.03]) for (const folga of [0, 0.04]) for (const incl of [0, 0.06, 0.12, 0.18]) {
+        const p = passo.a * aj, meio = (g.length - 1) / 2;
+        const direita = passo.a * meio + passo.b + p * (g.length - 1 + extra - meio) + folga * alt;
         const desvio = (incl + cima.a) * alt; // itálico do visor + giro da câmera
-        const base = Math.min(medida, passo.a * 0.92) - Math.abs(desvio);
-        for (const larg of [base, base * 0.93, base * 1.07, alt * 0.5, alt * 0.58]) {
-          if (larg < alt * 0.3 || larg > passo.a * 0.95) continue;
-          const esq = direita - Math.abs(desvio) - passo.a * (n - 1) - larg, dir = direita - Math.abs(desvio);
+        const base = Math.min(medida, p * 0.92) - Math.abs(desvio);
+        for (const larg of [base, base * 0.93, base * 1.07, alt * 0.43, alt * 0.5, alt * 0.58]) {
+          if (larg < alt * 0.3 || larg > p * 0.95) continue;
+          const esq = direita - Math.abs(desvio) - p * (n - 1) - larg, dir = direita - Math.abs(desvio);
           const sup = Math.max(0, desvio), inf = Math.max(0, -desvio);
           const P = (x, r) => [x, r.a * x + r.b];
           const cantos = [P(esq + sup, cima), P(dir + sup, cima), P(dir + inf, baixo), P(esq + inf, baixo)];
-          const visorEspaco = (passo.a / larg - 1) * 100;
+          const visorEspaco = (p / larg - 1) * 100;
           const leitura = lerVisor({ cinza, w, h }, cantos, { ...o, visorEspaco });
           if (leitura.kg == null || leitura.parcial) continue;
           // nenhum dígito encontrado pode ficar sem ser lido (ler mais do que o grupo achado é seguro)
-          if (leitura.texto.trim().length < g.length) continue;
+          if (leitura.texto.trim().length < g.length + extra) continue;
+          if (leitura.ponto < 0.2) continue; // sem o ponto decimal no lugar certo, o número pode estar deslocado
           if (!melhor || leitura.nitidez > melhor.leitura.nitidez) melhor = { cantos, visorEspaco, leitura };
         }
       }

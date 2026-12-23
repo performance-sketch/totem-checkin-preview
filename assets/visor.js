@@ -20,11 +20,11 @@ const LIGADO = 0.6, DESLIGADO = 0.38; // fração do contraste de referência; e
 //   posição no dígito (0–1), direção do traço e qual miolo serve de fundo
 const SEGMENTOS = [
   { x: 0.5, y: 0.06, h: true, fundo: [0] },      // a
-  { x: 0.91, y: 0.27, h: false, fundo: [0] },    // b
-  { x: 0.91, y: 0.73, h: false, fundo: [1] },    // c
+  { x: 0.89, y: 0.27, h: false, fundo: [0] },    // b
+  { x: 0.89, y: 0.73, h: false, fundo: [1] },    // c
   { x: 0.5, y: 0.94, h: true, fundo: [1] },      // d
-  { x: 0.09, y: 0.73, h: false, fundo: [1] },    // e
-  { x: 0.09, y: 0.27, h: false, fundo: [0] },    // f
+  { x: 0.11, y: 0.73, h: false, fundo: [1] },    // e
+  { x: 0.11, y: 0.27, h: false, fundo: [0] },    // f
   { x: 0.5, y: 0.5, h: true, fundo: [0, 1] },    // g
 ];
 const MIOLOS = [[0.5, 0.28], [0.5, 0.72]];
@@ -83,7 +83,7 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
 
   const fundos = [];
   for (let d = 0; d < n; d++) {
-    fundos.push(MIOLOS.map(([x, y]) => mediana(passos.flatMap((a) => passos.map((b) => px(d, x + a * 0.12, y + b * 0.06))))));
+    fundos.push(MIOLOS.map(([x, y]) => mediana(passos.flatMap((a) => passos.map((b) => px(d, x + a * 0.09, y + b * 0.06))))));
   }
   // contraste do segmento: procura o traço um pouco para os lados, para tolerar marcação imperfeita
   const contrastes = [];
@@ -103,11 +103,12 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
   // fundo encostado em cada segmento: um reflexo ou dedo é mais largo que o traço e aparece aqui
   const vizinhos = [];
   for (let d = 0; d < n; d++) {
-    for (const y of [0.19, 0.27, 0.35, 0.65, 0.73, 0.81]) for (const x of [0.29, 0.71, -esp / 2, 1 + esp / 2]) {
+    vizinhos.push([]);
+    for (const y of [0.19, 0.27, 0.35, 0.65, 0.73, 0.81]) for (const x of [0.37, 0.63, -esp / 2, 1 + esp / 2]) {
       if ((d === 0 && x < 0) || (d === n - 1 && x > 1)) continue; // fora da marcação: pode ser a moldura
-      vizinhos.push(px(d, x, y));
+      vizinhos[d].push(px(d, x, y));
     }
-    for (const y of [0.19, 0.39, 0.61, 0.81]) for (const x of [0.36, 0.5, 0.64]) vizinhos.push(px(d, x, y));
+    for (const y of [0.2, 0.39, 0.61, 0.8]) for (const x of [0.42, 0.5, 0.58]) vizinhos[d].push(px(d, x, y));
   }
   const pontos = (estado) => contrastes.flatMap((c, d) => SEGMENTOS.map((s, i) => ({ p: proj((d * (1 + esp) + s.x) / largura, s.y), estado: estado(c[i]) })));
   const nada = (motivo, texto = '', est = () => 'duvida') => ({ kg: null, texto, motivo, pontos: pontos(est) });
@@ -124,8 +125,23 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
     return 'duvida';
   };
   // fundo muito diferente do resto = reflexo ou alguma coisa na frente
-  const geral = mediana(fundos.flat());
-  if ([...fundos.flat(), ...vizinhos].some((f) => Math.abs(f - geral) > 0.42 * ref)) return nada('reflexo', '', estado);
+  // (o desfoque espalha um pouco a cor do traço: a tolerância é maior nesse sentido)
+  // (por dígito: a iluminação pode variar aos poucos de um lado para o outro do visor)
+  const locais = fundos.map((f, d) => [...f, ...vizinhos[d]]), gerais = locais.map(mediana), geral = mediana(gerais);
+  if (locais.some((l, d) => l.some((f) => { const k = sinal * (f - gerais[d]) / ref; return k > 0.58 || k < -0.42; }))) return nada('reflexo', '', estado);
+  if (gerais.some((g, d) => Math.abs(g - geral) > ref || (d && Math.abs(g - gerais[d - 1]) > 0.7 * ref))) return nada('reflexo', '', estado);
+
+  // ponto decimal: em qual vão entre dígitos há uma marca embaixo
+  const vaos = [];
+  for (let d = 0; d < n - 1; d++) {
+    let m = -Infinity;
+    // compara com a mesma coluna mais acima: assim o borrão do traço vizinho não passa por ponto
+    for (let x = 1.06; x <= 1 + esp * 0.75; x += 0.05) for (let y = 0.88; y <= 0.97; y += 0.03) m = Math.max(m, sinal * ((px(d, x, y) + px(d, x + 0.05, y)) - (px(d, x, 0.72) + px(d, x + 0.05, 0.72))) / 2);
+    vaos.push(m);
+  }
+  const doPonto = vaos[n - 1 - casas] ?? 0, outros = Math.max(0, ...vaos.filter((_, d) => d !== n - 1 - casas));
+  const ponto = casas ? (doPonto - outros) / ref : 1; // > 0: ponto onde deveria estar; < 0: em outro lugar
+  if (ponto < -0.4) return nada('duvida', '', estado); // número deslocado
 
   let texto = '';
   for (const c of contrastes) {
@@ -137,20 +153,21 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
   if (!m || m[2].length <= casas) return nada('duvida', texto, estado);
   // zero sobrando à esquerda (ex.: "02,50") = provável dígito encoberto
   if (m[2].length > casas + 1 && m[2][0] === '0' && !/^0+$/.test(m[2])) return nada('duvida', texto, estado);
+  if (m[1]) return nada('duvida', texto, estado); // negativo (tara): não é peso de ninguém
   const quilos = Number(m[2].slice(0, m[2].length - casas));
   let parcial = m[2].includes('?');
-  let kg = (m[1] ? -1 : 1) * (parcial ? quilos + 0.5 : Number(m[2]) / 10 ** casas);
+  let kg = (parcial ? quilos + 0.5 : Number(m[2]) / 10 ** casas);
   if (kg > Number(o.visorMaxKg)) return nada('limite', texto, estado); // inclui o "88888" de quando a balança liga
   // a balança só mostra múltiplos da divisão: "72,57" com divisão de 50 g é erro nas decimais
   const div = Number(o.visorDivisao) * (Math.abs(kg) > Number(o.visorMaxKg) / 2 ? 2 : 1);
   if (div > 0 && !parcial) {
     const g = Math.round(Math.abs(kg) * 1000), casa = 1000 / 10 ** casas;
-    if (div >= casa && g % div !== 0) { parcial = true; kg = (m[1] ? -1 : 1) * (quilos + 0.5); }
+    if (div >= casa && g % div !== 0) { parcial = true; kg = quilos + 0.5; }
   }
   // folga entre o traço aceso mais fraco e o apagado mais forte: compara marcações na busca automática
   const lig = contrastes.flat().filter((c) => estado(c) === 'ligado'), des = contrastes.flat().filter((c) => estado(c) === 'desligado');
   const nitidez = (Math.min(...lig.map((c) => c.min)) - Math.max(0, ...des.map((c) => c.max))) / ref;
-  return { kg, parcial, nitidez, incerto: texto.includes('?'), texto, motivo: '', pontos: pontos(estado) };
+  return { kg, parcial, nitidez, ponto, incerto: texto.includes('?'), texto, motivo: '', pontos: pontos(estado) };
 }
 
 /** Só libera o peso depois de N quadros seguidos próximos (até 1 kg): descarta leitura solta sem exigir decimais iguais. */
@@ -173,19 +190,33 @@ export function recorte(cantos, W, H, folga = 0.2) {
 }
 
 /**
- * Tons de cinza pelo canal que mais separa dígito e fundo, inclusive com o visor azul aceso:
- * dígito escuro → canal mais forte (o azul vira fundo claro); dígito claro → canal mais fraco (o azul vira fundo escuro).
+ * Tons de cinza a partir de um canal de cor. Com a luz azul acesa o canal azul da câmera estoura (tudo 255) e os
+ * dígitos somem nele; no verde e no vermelho eles aparecem. O verde ainda apaga reflexos brancos sobre o fundo claro.
  */
-export function paraCinza({ data, width: w, height: h }, cor = 'escuro') {
-  const cinza = new Uint8ClampedArray(w * h), f = cor === 'claro' ? Math.min : Math.max;
-  for (let i = 0, j = 0; i < cinza.length; i++, j += 4) cinza[i] = f(data[j], data[j + 1], data[j + 2]);
+export function paraCinza({ data, width: w, height: h }, canal = 'verde') {
+  const cinza = new Uint8ClampedArray(w * h), k = canal === 'vermelho' ? 0 : 1;
+  for (let i = 0, j = 0; i < cinza.length; i++, j += 4) cinza[i] = canal === 'min' ? Math.min(data[j], data[j + 1], data[j + 2]) : data[j + k];
   return { cinza, w, h };
 }
-export const cores = (cor) => (cor === 'auto' || !cor ? ['escuro', 'claro'] : [cor]);
+/** Jeitos de olhar o visor, do mais provável ao menos provável. */
+export const olhares = (cor) => [{ canal: 'verde', cor: 'escuro' }, { canal: 'vermelho', cor: 'escuro' }, { canal: 'min', cor: 'claro' }].filter((o) => !cor || cor === 'auto' || o.cor === cor);
+
+/**
+ * Casas vazias à esquerda precisam estar visíveis: com o canal vermelho estourado por um reflexo, um "1" ali
+ * sumiria e 176 seria lido como 76. Confere onde ficariam os traços do 1.
+ */
+export function vaziasVisiveis({ data, width: w }, leitura) {
+  const vazias = leitura.texto.length - leitura.texto.trimStart().length;
+  for (let d = 0; d < vazias; d++) for (const i of [1, 2]) {
+    const [x, y] = leitura.pontos[d * 7 + i].p;
+    if (data[(Math.round(y) * w + Math.round(x)) * 4] >= 248) return false;
+  }
+  return true;
+}
 
 /** A luz azul do visor está acesa? (a balança acende quando alguém sobe) */
 export function visorAzul({ data, width: w, height: h }) {
   let azuis = 0;
-  for (let j = 0; j < data.length; j += 4) if (data[j + 2] > 80 && data[j + 2] - data[j] > 45 && data[j + 2] - data[j + 1] > 12) azuis++;
+  for (let j = 0; j < data.length; j += 4) if (data[j + 2] > 80 && data[j + 2] - data[j] > 45 && data[j + 2] >= data[j + 1] - 5) azuis++; // inclui o azul-claro estourado
   return azuis / (w * h) > 0.3;
 }

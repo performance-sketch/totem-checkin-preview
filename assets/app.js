@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231314';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231314';
-import { cantosValidos } from './visor.js?v=202612231314';
+import { TEXTOS } from './i18n.js?v=202612231328';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231328';
+import { cantosValidos } from './visor.js?v=202612231328';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -404,7 +404,14 @@ function avisoVisor() {
 // Visor marcado: aparece só o recorte dele. Sem marcação: a imagem inteira, a área de busca e os números achados.
 // Nada disso é gravado ou enviado.
 function aoVerVisor({ leitura, tela, W, H }) {
-  if (telaAtual === 'pesagem' && !$('#visor-pax').hidden && capturando) {
+  if (telaAtual === 'pesagem' && !$('#visor-pax').hidden) {
+    // número lido agora, ao vivo
+    const ao = $('#visor-ao-vivo'), casas = Number(cfg.visorCasas);
+    let txt = leitura.texto.trim();
+    // um quadro duvidoso no meio não apaga o número; some depois de 0,7 s sem leitura
+    if (leitura.kg != null) ao.dataset.em = Date.now(); else if (Date.now() - Number(ao.dataset.em || 0) < 700) txt = null;
+    ao.classList.toggle('ok', leitura.kg != null || txt === null);
+    if (txt !== null) ao.textContent = leitura.kg != null ? `${casas ? `${txt.slice(0, -casas)},${txt.slice(-casas)}` : txt} kg` : '– – –';
     const c = $('#visor-tela'), g = c.getContext('2d');
     if (visorMarcado()) { c.width = tela.width; c.height = tela.height; g.drawImage(tela, 0, 0); return; }
     c.width = W; c.height = H;

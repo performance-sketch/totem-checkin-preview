@@ -4,8 +4,8 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, cores, visorAzul } from './visor.js?v=202612231314';
-import { localizar } from './localizador.js?v=202612231314';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231328';
+import { localizar } from './localizador.js?v=202612231328';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
@@ -145,7 +145,7 @@ export class Balanca extends EventTarget {
     this._status('ok');
     const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
     const rep = new Repeticao(3);
-    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferida = 'escuro', corBusca = 0, azul = null;
+    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null;
     const pinta = (a, w = a.w, h = a.h) => { tela.width = w; tela.height = h; c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, w, h); return c.getImageData(0, 0, w, h); };
     this._timer = setInterval(() => {
       const W = video.videoWidth, H = video.videoHeight, marcado = cantosValidos(this.cfg.visorCantos);
@@ -158,9 +158,9 @@ export class Balanca extends EventTarget {
         const agora = performance.now();
         if (agora >= proximaBusca) {
           const a = { x: AREA_BUSCA[0] * W, y: AREA_BUSCA[1] * H, w: (AREA_BUSCA[2] - AREA_BUSCA[0]) * W, h: (AREA_BUSCA[3] - AREA_BUSCA[1]) * H };
-          const k = Math.min(1, 640 / a.w), lista = cores(this.cfg.visorCor), cor = lista[corBusca++ % lista.length];
-          const achado = localizar(paraCinza(pinta(a, Math.round(a.w * k), Math.round(a.h * k)), cor), { ...this.cfg, visorCor: cor });
-          if (achado) { this.auto = { cantos: achado.cantos.map(([x, y]) => [(x / k + a.x) / W, (y / k + a.y) / H]), visorEspaco: achado.visorEspaco }; preferida = cor; falhas = 0; }
+          const k = Math.min(1, 640 / a.w), lista = olhares(this.cfg.visorCor), { canal, cor } = lista[corBusca++ % lista.length];
+          const achado = localizar(paraCinza(pinta(a, Math.round(a.w * k), Math.round(a.h * k)), canal), { ...this.cfg, visorCor: cor, limiteMs: 220 });
+          if (achado) { this.auto = { cantos: achado.cantos.map(([x, y]) => [(x / k + a.x) / W, (y / k + a.y) / H]), visorEspaco: achado.visorEspaco }; preferido = canal; falhas = 0; }
           else proximaBusca = performance.now() + Math.max(120, performance.now() - agora); // não ocupa o totem o tempo todo
         }
         this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura: { kg: null, texto: '', motivo: 'procurando', pontos: [] }, azul: false, tela, W, H } }));
@@ -170,11 +170,12 @@ export class Balanca extends EventTarget {
       const a = recorte(cantos, W, H), img = pinta(a), rel = cantos.map(([x, y]) => [x * W - a.x, y * H - a.y]);
       const op = marcado ? this.cfg : { ...this.cfg, visorEspaco: this.auto.visorEspaco };
       let leitura;
-      for (const cor of cores(this.cfg.visorCor).sort((p) => (p === preferida ? -1 : 1))) {
-        const l = lerVisor(paraCinza(img, cor), rel, { ...op, visorCor: cor });
+      for (const { canal, cor } of olhares(this.cfg.visorCor).sort((p, q) => (q.canal === preferido) - (p.canal === preferido))) {
+        const l = lerVisor(paraCinza(img, canal), rel, { ...op, visorCor: cor });
         if (!leitura || l.kg != null) leitura = l;
-        if (l.kg != null) { preferida = cor; break; }
+        if (l.kg != null) { preferido = canal; break; }
       }
+      if (leitura.kg >= 1 && !vaziasVisiveis(img, leitura)) leitura = { ...leitura, kg: null, motivo: 'reflexo' };
       const aceso = visorAzul(img);
       const acendeu = azul === false && aceso; // só a mudança conta: a luz fica 15 s acesa depois que a pessoa desce
       azul = aceso;
