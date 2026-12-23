@@ -22,7 +22,7 @@
     header { background: #0a0a0a; padding: 56px 24px; display: grid; place-items: center; }
     .logo:focus-visible { outline: 3px solid #fff; outline-offset: 8px; }
     header img { width: min(300px, 62vw); }
-    main { flex: 1; width: min(1000px, 100%); margin: 0 auto; padding: 40px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-content: center; }
+    main { flex: 1; width: min(1000px, 100%); margin: 0 auto; padding: 40px 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-content: center; }
     main a { display: flex; flex-direction: column; gap: 8px; min-height: 240px; padding: 32px; border: 2px solid #0a0a0a; border-radius: 16px; color: inherit; text-decoration: none; }
     main a strong { font-size: 32px; line-height: 1.15; }
     main a span { color: #666; }
@@ -30,7 +30,7 @@
     main a:hover, main a:focus-visible, main a.preto { background: #0a0a0a; color: #fff; outline: none; }
     main a:hover span, main a:focus-visible span, main a.preto span { color: #cfcfcf; }
     main a.preto:hover, main a.preto:focus-visible { background: #333; }
-    @media (max-width: 620px) { main { grid-template-columns: 1fr; } main a { min-height: 180px; } header { padding: 36px 24px; } }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } main a { min-height: 180px; } header { padding: 36px 24px; } }
   </style>
 </head>
 <body>
@@ -38,6 +38,7 @@
   <main>
     <a class="preto" href="passageiro"><strong>Passageiro</strong><span>Preencher os dados, tirar a selfie, pesar e imprimir a pulseira.</span><em>Abrir check-in →</em></a>
     <a href="equipe"><strong>Equipe</strong><span>Todos os passageiros do dia, pesos, termos e aeronaves. Pede PIN.</span><em>Abrir painel →</em></a>
+    <a href="balanca"><strong>Balança</strong><span>Aparelho ao lado da balança: lê o QR code e leva a pessoa para a pesagem.</span><em>Abrir leitor →</em></a>
   </main>
   <script>
     // abre sempre a versão mais nova de cada tela (a barra continua mostrando só o endereço principal)

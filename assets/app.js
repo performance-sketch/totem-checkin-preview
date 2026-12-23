@@ -6,13 +6,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231746';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231746';
-import { cantosValidos } from './visor.js?v=202612231746';
-import { montarFormulario } from './formulario.js?v=202612231746';
-import { USAR_RESERVAS } from './modo.js?v=202612231746';
-import { criarAndamento } from './andamento.js?v=202612231746';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231746';
+import { TEXTOS } from './i18n.js?v=202612231757';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231757';
+import { cantosValidos } from './visor.js?v=202612231757';
+import { montarFormulario } from './formulario.js?v=202612231757';
+import { USAR_RESERVAS } from './modo.js?v=202612231757';
+import { criarAndamento } from './andamento.js?v=202612231757';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231757';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -28,6 +28,7 @@ const salvarCfg = () => localStorage.setItem('totemCfg', JSON.stringify(cfg));
 
 // ── estado da sessão (apagado a cada reinício, por privacidade) ─────────────
 let S;
+const LEITOR = /\/balanca$/.test(location.pathname); // aparelho ao lado da balança: só lê o QR code e pesa
 const novaSessao = () => ({ idioma: 'pt', termo: '', resultados: [], escolhida: null, reserva: null, pax: [], atual: null, pinManual: null });
 S = novaSessao();
 let servidor = { demo: false, nuvem: /\.netlify\.app$/.test(location.hostname), previa: /\.github\.io$/.test(location.hostname) };
@@ -69,7 +70,7 @@ let telaAtual = 'inicio';
 const aoEntrar = {};
 const aoSair = {};
 function ir(tela) {
-  if (tela === 'inicio' && !USAR_RESERVAS) return comecarSemReserva();
+  if (tela === 'inicio' && !USAR_RESERVAS) return LEITOR ? ir('leitor') : comecarSemReserva();
   if (aoSair[telaAtual]) aoSair[telaAtual]();
   $$('.tela').forEach((s) => s.classList.toggle('ativa', s.dataset.tela === tela));
   telaAtual = tela;
@@ -114,7 +115,8 @@ let timerInat, timerConta;
 function limiteInatividade() {
   if (telaAtual === 'config' || telaAtual === 'processando') return 0;
   if (telaAtual === 'inicio') return S.termo ? cfg.inatividadeSeg : 0; // só se alguém começou a digitar
-  if (telaAtual === 'concluido') return 30;
+  if (telaAtual === 'leitor') return 0;
+  if (telaAtual === 'concluido') return LEITOR ? 12 : 30; // libera logo para o próximo
   if (telaAtual === 'qr') return noCelular() ? 0 : 180; // no celular da pessoa o QR fica; num aparelho compartilhado, sai
   if (['pesagem', 'selfie'].includes(telaAtual)) return Math.max(cfg.inatividadeSeg, 90);
   if (telaAtual === 'form' && semReserva() && !S.mexeu) return 0; // em branco é a tela de espera
@@ -124,7 +126,7 @@ function limiteInatividade() {
 function reiniciarInatividade() {
   clearTimeout(timerInat);
   const seg = Number(limiteInatividade());
-  if (!seg || (telaAtual === 'pesagem' && balancaRemota())) return; // esperando a vez na balança, sem tocar na tela
+  if (!seg || (telaAtual === 'pesagem' && balancaRemota() && !LEITOR)) return; // esperando a vez na balança, sem tocar na tela
   timerInat = setTimeout(() => {
     if (telaAtual === 'concluido') return reiniciarTudo();
     let resta = 10;
@@ -378,17 +380,18 @@ $('#btn-pessoas-nao').addEventListener('click', () => { $('#nada-titulo').textCo
 
 // ── 2c. QR code da pesagem ──────────────────────────────────────────────────
 // #balanca=<código> abre a pesagem; #qr=<código> mostra de novo o QR se o celular recarregar a página.
+const ENDERECO_QR = /^#(balanca|qr)=([\w.~-]{10,300})(?:&i=(pt|en|es))?$/;
 const marcarEndereco = (h) => history.replaceState(null, '', location.pathname + (h ? `#${h}` : ''));
 aoEntrar.qr = () => {
-  marcarEndereco(`qr=${S.acesso}`);
+  marcarEndereco(`qr=${S.acesso}&i=${S.idioma}`);
   $('#qr-nome').textContent = S.pax[0].nome;
-  const q = window.qrcode(0, 'M'); q.addData(`${location.origin}${location.pathname}#balanca=${S.acesso}`); q.make();
+  const q = window.qrcode(0, 'M'); q.addData(`${location.origin}${location.pathname}#balanca=${S.acesso}&i=${S.idioma}`); q.make();
   $('#qr-pesar').innerHTML = q.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
   $('#qr-pesar').setAttribute('aria-label', t('qrProntoMsg'));
 };
 // guarda a imagem no aparelho: no celular abre o menu de compartilhar (Fotos, WhatsApp, e-mail); no resto, baixa
 $('#btn-qr-salvar').addEventListener('click', async () => {
-  const q = window.qrcode(0, 'M'); q.addData(`${location.origin}${location.pathname}#balanca=${S.acesso}`); q.make();
+  const q = window.qrcode(0, 'M'); q.addData(`${location.origin}${location.pathname}#balanca=${S.acesso}&i=${S.idioma}`); q.make();
   const n = q.getModuleCount(), p = 12, m = 4, lado = (n + m * 2) * p, c = Object.assign(document.createElement('canvas'), { width: lado, height: lado + 50 }), g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + m) * p, (y + m) * p, p, p);
@@ -399,7 +402,8 @@ $('#btn-qr-salvar').addEventListener('click', async () => {
 });
 $('#btn-qr-aqui').addEventListener('click', () => proximoOuConcluir());
 $('#btn-qr-outro').addEventListener('click', async () => { if (await confirmar(t('qrOutroConfirma'))) reiniciarTudo(); });
-async function abrirDoEndereco(tipo, codigo) {
+async function abrirDoEndereco(tipo, codigo, idioma) {
+  if (idioma) S.idioma = idioma;
   S.peloQr = tipo === 'balanca';
   $('#processando-msg').textContent = t('lendoQr'); ir('processando');
   await carregarServidor();
@@ -414,6 +418,63 @@ async function abrirDoEndereco(tipo, codigo) {
     ir('nada'); $('#nada-titulo').textContent = t(e.codigo === 'DATA' ? 'qrOutroDia' : 'qrInvalido'); // depois de ir(), que repõe o texto padrão
   }
 }
+
+// ── 2d. leitor da balança: câmera sempre ligada; o QR certo abre a pesagem e, no fim, volta para cá ──
+let leitorStream, leitorTimer, leitorVez = 0, leitorVisto = { codigo: '', ate: 0 }, telaAcesa;
+function avisoLeitor(msg, seg) {
+  const el = $('#leitor-msg'); el.textContent = msg; el.hidden = !msg;
+  if (seg) setTimeout(() => { if (el.textContent === msg) el.hidden = true; }, seg * 1000);
+}
+function fecharLeitor() { leitorVez += 1; clearTimeout(leitorTimer); leitorStream?.getTracks().forEach((x) => x.stop()); leitorStream = null; $('#leitor-video').srcObject = null; }
+async function abrirLeitor() {
+  fecharLeitor(); const vez = leitorVez, id = localStorage.getItem('leitorCamera'), tam = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  try {
+    // a da frente: a pessoa mostra o celular para a tela
+    const s = await navigator.mediaDevices.getUserMedia({ video: id ? { ...tam, deviceId: { exact: id } } : { ...tam, facingMode: 'user' } })
+      .catch((e) => { if (!id || e.name === 'NotAllowedError') throw e; localStorage.removeItem('leitorCamera'); return navigator.mediaDevices.getUserMedia({ video: tam }); });
+    if (vez !== leitorVez) return s.getTracks().forEach((x) => x.stop());
+    leitorStream = s; s.getVideoTracks()[0].onended = () => { if (vez === leitorVez) abrirLeitor(); };
+    const v = $('#leitor-video'); v.srcObject = s; await v.play().catch(() => {});
+    v.style.transform = s.getVideoTracks()[0].getSettings().facingMode === 'environment' ? 'none' : '';
+    $('#btn-leitor-camera').hidden = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length < 2;
+    avisoLeitor(''); procurarQr(vez);
+  } catch (e) {
+    console.warn('leitor', e); if (vez !== leitorVez) return;
+    avisoLeitor('A câmera não abriu. Permita o uso da câmera neste navegador.'); leitorTimer = setTimeout(abrirLeitor, 5000);
+  }
+}
+function procurarQr(vez) {
+  if (vez !== leitorVez) return;
+  const v = $('#leitor-video');
+  if (v.videoWidth && window.jsQR) {
+    const w = Math.min(900, v.videoWidth), h = Math.round((v.videoHeight * w) / v.videoWidth); quadro.width = w; quadro.height = h; ctx.drawImage(v, 0, 0, w, h);
+    const txt = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data?.trim();
+    if (txt && !(txt === leitorVisto.codigo && Date.now() < leitorVisto.ate)) return void qrNoLeitor(txt, vez);
+  }
+  leitorTimer = setTimeout(() => procurarQr(vez), 150);
+}
+async function qrNoLeitor(txt, vez) {
+  const m = ENDERECO_QR.exec(txt.slice(Math.max(0, txt.indexOf('#')))), espera = (seg) => { leitorVisto = { codigo: txt, ate: Date.now() + seg * 1000 }; };
+  const recusar = (k) => { espera(5); avisoLeitor(t(k), 5); procurarQr(vez); };
+  espera(5);
+  if (m?.[3]) S.idioma = m[3];
+  if (m?.[1] !== 'balanca') return recusar('qrInvalido');
+  try {
+    const r = await api('totem-qr', { token: m[2] }), p = r.passageiros[0];
+    if (vez !== leitorVez) return;
+    if (p.feito) return recusar('qrJaPesou');
+    if (!p.formOk) return recusar('qrSemDados');
+    S.peloQr = true; iniciarPesagem(r);
+  } catch (e) { if (vez === leitorVez) recusar(e.codigo === 'DATA' ? 'qrOutroDia' : [400, 401, 404].includes(e.status) ? 'qrInvalido' : 'erroDica'); }
+}
+aoEntrar.leitor = () => { leitorVisto.ate = Math.max(leitorVisto.ate, Date.now() + 4000); abrirLeitor(); manterAcesa(); }; // 4 s: quem cancelou ainda está com o celular na frente
+aoSair.leitor = fecharLeitor;
+async function manterAcesa() { try { if (!telaAcesa || telaAcesa.released) telaAcesa = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (LEITOR && !document.hidden) { manterAcesa(); if (telaAtual === 'leitor' && !leitorStream?.active) abrirLeitor(); } });
+$('#btn-leitor-camera').addEventListener('click', async () => {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'), atual = leitorStream?.getVideoTracks()[0]?.getSettings().deviceId;
+  localStorage.setItem('leitorCamera', cams[(cams.findIndex((c) => c.deviceId === atual) + 1) % cams.length].deviceId); abrirLeitor();
+});
 
 // ── 3. pesagem de todos os passageiros, um por vez ──────────────────────────
 const nomePax = (p) => p.nome || t('passageiro', p.indice + 1);
@@ -499,7 +560,7 @@ async function enviarSelfies(reserva, lista) {
 
 let balanca, balancaLigada = false;
 /** Celular ligado ao computador da balança: quem lê o visor é a câmera de lá (painel da equipe). O celular nunca abre a própria câmera para isso: manda ir à balança e mostra o andamento. */
-const balancaRemota = () => servidor.nuvem || (S.peloQr && servidor.previa) || (cfg.modo === 'camera' && noCelular());
+const balancaRemota = () => servidor.nuvem || ((S.peloQr || LEITOR) && servidor.previa) || (cfg.modo === 'camera' && noCelular());
 const PASSOS_PESO = ['passoCamera', 'passoSubiu', 'passoMedindo', 'passoPronto'];
 /** n = quantos passos já terminaram; o seguinte é o atual (−1: a câmera da balança não respondeu) */
 function pintarPassos(n) {
@@ -754,7 +815,7 @@ function mostrarConclusao(d, indices) {
     termo: p.formPendente, peso: S.pax.find((x) => x.indice === indices[i])?.peso,
   })));
   ir('concluido');
-  if (cfg.imprimir) setTimeout(() => window.print(), 500);
+  if (cfg.imprimir && !(LEITOR && servidor.previa)) setTimeout(() => window.print(), 500); // na prévia, a janela de impressão travaria o leitor
 }
 $('#btn-imprimir').addEventListener('click', () => window.print());
 
@@ -919,6 +980,6 @@ document.addEventListener('contextmenu', (e) => e.preventDefault()); // quiosque
 
 traduzir();
 rede();
-const doQr = /^#(balanca|qr)=([\w.~-]{10,300})$/.exec(location.hash);
-if (doQr && !USAR_RESERVAS) abrirDoEndereco(doQr[1], doQr[2]); else { ir('inicio'); carregarServidor(); }
+const doQr = LEITOR ? null : ENDERECO_QR.exec(location.hash);
+if (doQr && !USAR_RESERVAS) abrirDoEndereco(doQr[1], doQr[2], doQr[3]); else { ir('inicio'); carregarServidor(); }
 addEventListener('hashchange', () => location.reload()); // outro QR lido com a página já aberta
