@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231349';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231349';
-import { cantosValidos } from './visor.js?v=202612231349';
+import { TEXTOS } from './i18n.js?v=202612231354';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231354';
+import { cantosValidos } from './visor.js?v=202612231354';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -417,7 +417,7 @@ function aoVerVisor({ leitura, tela, W, H }) {
     c.width = W; c.height = H;
     g.drawImage(balanca.video, 0, 0, W, H);
     const [x0, y0, x1, y1] = AREA_BUSCA;
-    g.lineWidth = Math.max(3, W / 220); g.strokeStyle = leitura.kg != null ? '#28e07f' : '#ffc928';
+    g.lineWidth = Math.max(3, W / 220); g.strokeStyle = leitura.kg != null ? '#28e07f' : '#fff';
     if (balanca.auto) {
       const meio = balanca.auto.cantos.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
       g.beginPath(); balanca.auto.cantos.forEach(([x, y]) => g.lineTo((x + (x - meio[0]) * 0.1) * W, (y + (y - meio[1]) * 0.35) * H)); g.closePath(); g.stroke();

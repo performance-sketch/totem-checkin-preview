@@ -223,6 +223,84 @@
     };
   }
 
+  // netlify/functions/_lib/consolidado.mjs
+  function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, sessoes = [] }) {
+    const lugar = /* @__PURE__ */ new Map();
+    for (const s of sessoes) {
+      for (const a of s.aeronaves) for (const p2 of a.pax) lugar.set(p2.id, { aeronave: a.nome, assento: p2.assento || "" });
+      for (const p2 of s.pendentes) lugar.set(p2.id, { motivo: p2.motivo });
+    }
+    const linhas = [], vistos = /* @__PURE__ */ new Set();
+    const linha = (id, base, ck) => {
+      const l = lugar.get(id) || {};
+      return {
+        id,
+        ...base,
+        situacao: !ck ? "falta" : ck.pendente ? "pendente" : "feito",
+        peso: ck?.peso ?? null,
+        manual: Boolean(ck?.manual),
+        hora: ck?.em ? horaLocal(ck.em) : "",
+        aeronave: ck ? l.aeronave || ck.aeronaveNome || "" : "",
+        assento: ck ? l.assento || ck.assento || "" : "",
+        motivo: ck?.pendente ? ck.motivo || l.motivo || "" : ""
+      };
+    };
+    for (const r of reservas2) for (const it of r.itens) {
+      if (!it.inicio || hojeLocal(new Date(it.inicio)) !== data) continue;
+      const k = `${r.orderNumber}-${it.indice}`, reg = checkins[k], pre = termos[k];
+      vistos.add(k);
+      for (let i = 0; i < Math.max(it.pax, it.participantes.length); i++) {
+        const p2 = it.participantes[i] || {}, f = pre?.pax?.[i], ck = reg?.pax?.[i], titular = i === 0;
+        const nome = `${f?.primeiroNome || p2.primeiroNome || ""} ${f?.sobrenome || p2.sobrenome || ""}`.trim() || (titular && !it.participantes.length ? r.cliente.nome : "");
+        linhas.push(linha(`${r.orderNumber}:${it.indice}:${i}`, {
+          nome: nome || ck?.nome || `Passageiro ${i + 1}`,
+          horario: horaLocal(it.inicio),
+          inicio: it.inicio,
+          produto: it.produto,
+          orderNumber: r.orderNumber,
+          titular: r.cliente.nome,
+          documento: p2.documento || (titular ? r.documentosReserva[0] || "" : ""),
+          telefone: p2.telefone || r.cliente.telefone,
+          email: r.cliente.email,
+          pais: r.cliente.pais,
+          idioma: r.cliente.idioma,
+          termo: Boolean(f?.ok)
+        }, ck));
+      }
+    }
+    for (const [k, reg] of Object.entries(checkins)) {
+      if (vistos.has(k) || !reg?.orderNumber) continue;
+      for (const [i, ck] of Object.entries(reg.pax || {})) linhas.push(linha(`${reg.orderNumber}:${reg.item}:${i}`, {
+        nome: ck.nome || `Passageiro ${Number(i) + 1}`,
+        horario: horaLocal(reg.inicio),
+        inicio: reg.inicio,
+        produto: reg.produto,
+        orderNumber: reg.orderNumber,
+        titular: "",
+        documento: "",
+        telefone: "",
+        email: "",
+        pais: "",
+        idioma: "",
+        termo: Boolean(termos[k]?.pax?.[i]?.ok),
+        foraDaLista: true
+      }, ck));
+    }
+    linhas.sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)) || a.orderNumber.localeCompare(b.orderNumber) || a.id.localeCompare(b.id, "en", { numeric: true }));
+    const conta = (f) => linhas.filter(f).length;
+    return {
+      passageiros: linhas,
+      totais: {
+        total: linhas.length,
+        feitos: conta((l) => l.situacao === "feito"),
+        faltam: conta((l) => l.situacao === "falta"),
+        pendentes: conta((l) => l.situacao === "pendente"),
+        semTermo: conta((l) => !l.termo),
+        pesoKg: Math.round(linhas.reduce((s, l) => s + (l.peso || 0), 0) * 10) / 10
+      }
+    };
+  }
+
   // netlify/functions/_lib/frota.json
   var frota_default = {
     _leia: "VALORES PROVIS\xD3RIOS \u2014 a opera\xE7\xE3o precisa confirmar assentos e carga \xFAtil (kg de passageiros) de cada aeronave. 'padrao' vale para todo produto que n\xE3o estiver em 'produtos' (chave = productCode do Rezdy).",
@@ -374,9 +452,9 @@
       const x = alocar(db[kS], configDoProduto(frota_default, it.productCode), grupo);
       db[kS] = { ...x.sessao, produto: it.produto, productCode: it.productCode, inicio: it.inicio };
       const kC = `checkin/${data}/${r.orderNumber}-${it.indice}`;
-      db[kC] ||= { pax: {} };
+      db[kC] ||= { orderNumber: r.orderNumber, item: it.indice, produto: it.produto, inicio: it.inicio, pax: {} };
       c.passageiros.forEach((p2, i) => {
-        db[kC].pax[p2.indice] = { ...x.resultado[i], peso: grupo.pax[i].peso };
+        db[kC].pax[p2.indice] = { ...x.resultado[i], peso: grupo.pax[i].peso, manual: Boolean(p2.manual), formPendente: grupo.pax[i].formPendente, em: (/* @__PURE__ */ new Date()).toISOString() };
       });
       gravar(db);
       return {
@@ -412,7 +490,8 @@
       const data = url.searchParams.get("data") || hojeLocal();
       const db = ler();
       const sessoes = Object.entries(db).filter(([k]) => k.startsWith(`sessao/${data}/`)).map(([, s]) => ({ produto: s.produto, productCode: s.productCode, horario: horaLocal(s.inicio), inicio: s.inicio, ...resumoSessao(s) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
-      return { data, sessoes };
+      const porReserva = (tipo) => Object.fromEntries(Object.entries(db).filter(([k]) => k.startsWith(`${tipo}/${data}/`)).map(([k, v]) => [k.split("/").slice(2).join("/"), v]));
+      return { data, sessoes, aviso: "", ...consolidar({ data, reservas: reservas(data), checkins: porReserva("checkin"), termos: porReserva("pre"), sessoes }) };
     }
   };
   var fetchOriginal = window.fetch.bind(window);
