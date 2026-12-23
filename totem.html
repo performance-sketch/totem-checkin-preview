@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231525"></script>
+  <script src="assets/api-simulada.js?v=202612231532"></script>
   <meta charset="utf-8">
   <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'passageiro');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -13,11 +13,11 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231525">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231525">
+  <link rel="stylesheet" href="assets/app.css?v=202612231532">
+  <link rel="stylesheet" href="assets/formulario.css?v=202612231532">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231525"></script>
+  <script type="module" src="assets/app.js?v=202612231532"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — só para teste · PIN 1234</div>
@@ -117,6 +117,7 @@
         <div class="pesagem-lado">
           <div class="anel" id="anel"><div class="anel-in"><span id="peso-icone">⚖️</span><span id="peso-valor"></span></div></div>
           <p class="sub grande" id="peso-msg"></p>
+          <ol class="etapas-peso" id="etapas-peso" hidden></ol>
           <p class="aviso" id="peso-aviso" hidden></p>
           <div class="acoes"><button class="btn-sec" id="btn-pesar-de-novo" data-t="pesarDeNovo" hidden></button><button class="btn-sec btn-ausente" data-t="ausente"></button></div>
         </div>

@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231525';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231525';
-import { cantosValidos } from './visor.js?v=202612231525';
-import { montarFormulario } from './formulario.js?v=202612231525';
-import { USAR_RESERVAS } from './modo.js?v=202612231525';
-import { criarAndamento } from './andamento.js?v=202612231525';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231525';
+import { TEXTOS } from './i18n.js?v=202612231532';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231532';
+import { cantosValidos } from './visor.js?v=202612231532';
+import { montarFormulario } from './formulario.js?v=202612231532';
+import { USAR_RESERVAS } from './modo.js?v=202612231532';
+import { criarAndamento } from './andamento.js?v=202612231532';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231532';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -456,11 +456,17 @@ async function enviarSelfies(reserva, lista) {
 }
 
 let balanca, balancaLigada = false;
-/** Celular ligado ao computador da balança: quem lê o visor é a câmera de lá (estacao.html); aqui só aparece "suba na balança". */
-const balancaRemota = () => Boolean(servidor.estacao) && noCelular();
+/** Celular ligado ao computador da balança: quem lê o visor é a câmera de lá (painel da equipe). O celular nunca abre a própria câmera para isso: manda ir à balança e mostra o andamento. */
+const balancaRemota = () => cfg.modo === 'camera' && noCelular();
+const PASSOS_PESO = ['passoCamera', 'passoSubiu', 'passoMedindo', 'passoPronto'];
+/** n = quantos passos já terminaram; o seguinte é o atual (−1: a câmera da balança não respondeu) */
+function pintarPassos(n) {
+  $('#etapas-peso').innerHTML = PASSOS_PESO.map((k, i) => `<li class="${i < n ? 'ok' : i === n ? 'atual' : ''}"${i === n ? ' aria-current="step"' : ''}><i>${i < n ? '✓' : i + 1}</i>${esc(t(k))}</li>`).join('');
+}
 async function esperarPeso(p) {
   const vale = () => telaAtual === 'pesagem' && S.atual === p && capturando;
   let falhas = 0, novo = true;
+  if (!servidor.estacao) { $('#peso-msg').textContent = ''; $('#peso-aviso').textContent = t('semEstacao'); $('#peso-aviso').hidden = false; return pintarPassos(-1); }
   while (vale()) {
     try {
       const d = await api('pesar', { orderNumber: S.reserva.orderNumber, item: S.reserva.item, indice: p.indice, nome: nomePax(p), novo });
@@ -468,11 +474,13 @@ async function esperarPeso(p) {
       novo = false; falhas = 0;
       const kg = d.estado === 'peso' ? d.kg : d.estado === 'medindo' ? d.aoVivo : null;
       $('#peso-valor').textContent = kg != null ? `${kg} kg` : '';
-      if (d.estado === 'peso') return registrarPeso(d.kg, false);
+      if (d.estado === 'peso') { pintarPassos(4); return registrarPeso(d.kg, false); }
       if (d.ligada) $('#peso-aviso').hidden = true; else balancaFalhou();
-      if (semReserva()) $('#peso-titulo').textContent = t(d.estado === 'fila' ? 'filaTitulo' : 'podePesar');
-      $('#anel').className = d.estado === 'medindo' ? 'anel medindo' : 'anel';
-      $('#peso-msg').textContent = t({ medindo: 'estabilizando', descer: 'pesagemDescer', fila: 'filaBalanca' }[d.estado] || 'pesagemInstr');
+      if (semReserva()) $('#peso-titulo').textContent = t(d.estado === 'fila' ? 'filaTitulo' : 'dirijaSe');
+      pintarPassos(!d.ligada ? 0 : d.estado === 'peso' ? 4 : d.estado === 'medindo' ? 2 : 1);
+      $('#anel').className = d.estado !== 'medindo' ? 'anel' : d.progresso > 0.15 ? 'anel firme' : 'anel medindo';
+      $('#anel').style.setProperty('--p', `${Math.round((d.progresso || 0) * 100)}%`);
+      $('#peso-msg').textContent = t({ medindo: 'estabilizando', descer: 'pesagemDescer', fila: 'filaBalanca' }[d.estado] || 'podePesarMsg');
     } catch { if (++falhas > 3 && vale()) balancaFalhou(); }
     await new Promise((ok) => setTimeout(ok, 400));
   }
@@ -521,7 +529,7 @@ aoEntrar.pesagem = () => {
   $('#peso-progresso').textContent = semReserva() ? '' : t('progresso', fila.indexOf(p) + 1, fila.length);
   $('#peso-pontos').innerHTML = fila.map((x) => `<i class="${x === p ? 'atual' : x.peso != null ? 'ok' : x.ausente ? 'pulado' : ''}"></i>`).join('');
   $('#peso-pax').textContent = nomePax(p);
-  if (semReserva()) { $('#peso-progresso').textContent = nomePax(p); $('#peso-titulo').textContent = t('podePesar'); $('#peso-pax').textContent = ''; }
+  if (semReserva()) { $('#peso-progresso').textContent = nomePax(p); $('#peso-titulo').textContent = t(balancaRemota() ? 'dirijaSe' : 'podePesar'); $('#peso-pax').textContent = ''; }
   $('#peso-aviso').hidden = true;
   $('#btn-pesar-de-novo').hidden = true;
   $('#simulador').hidden = cfg.modo !== 'simulador'; // só quando escolhido na configuração (teste sem balança)
@@ -535,7 +543,8 @@ aoEntrar.pesagem = () => {
   // se ainda tem alguém na balança (passageiro anterior), espera esvaziar
   // na câmera, uma leitura duvidosa não prova que a balança esvaziou: só libera depois de ler zero
   precisaZerar = S.esvaziou ? false : cfg.modo === 'camera' ? S.pax.some((x) => x.peso != null && !x.manual) : S.pax.some((x) => x.peso != null) && (balanca?.ultima?.kg ?? 0) >= estab.minimoKg && Date.now() - (balanca?.ultima?.em ?? 0) < 3000;
-  if (balancaRemota()) precisaZerar = false; // quem controla é a estação
+  $('#etapas-peso').hidden = !balancaRemota(); $('#peso-pontos').hidden = semReserva();
+  if (balancaRemota()) { pintarPassos(0); precisaZerar = false; } // quem controla é a estação
   $('#peso-msg').textContent = precisaZerar ? t('pesagemDescer') : t('pesagemInstr');
   clearTimeout(timerLimite);
   if (balancaRemota()) return void esperarPeso(p);
