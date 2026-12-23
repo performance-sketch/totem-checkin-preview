@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231335';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231335';
-import { cantosValidos } from './visor.js?v=202612231335';
+import { TEXTOS } from './i18n.js?v=202612231338';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231338';
+import { cantosValidos } from './visor.js?v=202612231338';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -522,7 +522,7 @@ function mostrarConclusao(d, indices) {
     nome: p.nome, produto: d.produto, horario: d.horario, orderNumber: d.orderNumber,
     qr: `VRCHECKIN|${d.orderNumber}|${S.reserva.item}|${indices[i]}`,
     destino: p.pendente ? 'PROCURE O BALCÃO' : p.aeronaveNome, alerta: p.pendente,
-    termo: p.formPendente,
+    termo: p.formPendente, peso: S.pax.find((x) => x.indice === indices[i])?.peso,
   })));
   ir('concluido');
   if (cfg.imprimir) setTimeout(() => window.print(), 500);
@@ -550,6 +550,7 @@ function montarPulseiras(lista) {
         <div class="p-linha">${esc(b.produto)} · ${esc(b.horario)} · ${esc(hoje)}</div>
         <div class="p-linha"><b class="${b.alerta ? 'p-alerta' : ''}">${esc(b.destino || '')}</b> · ${esc(b.orderNumber)}${b.termo ? ' · TERMO PENDENTE' : ''}</div>
       </div>
+      ${b.peso != null ? `<div class="p-peso">${esc(String(b.peso).replace('.', ','))}<small>kg</small></div>` : ''}
       <div class="p-marca">VERTICAL<br>RIO</div>
     </div></div>`;
   }).join('');
@@ -636,7 +637,7 @@ aoSair.config = () => { fecharMarcacao(); iniciarBalanca(); }; // sair sem salva
 $('#btn-teste-pulseira').addEventListener('click', () => {
   const f = $('#form-config');
   for (const k of ['pulseiraLargura', 'pulseiraComprimento', 'pulseiraInicio']) cfg[k] = Number(f.elements[k].value);
-  montarPulseiras([{ nome: 'MARIA SOUZA', produto: 'Voo sem portas 30 min', horario: '10:00', orderNumber: 'TESTE123', qr: 'VRCHECKIN|TESTE123|0|0', destino: 'Aeronave 1', alerta: false, termo: false }]);
+  montarPulseiras([{ nome: 'MARIA SOUZA', produto: 'Voo sem portas 30 min', horario: '10:00', orderNumber: 'TESTE123', qr: 'VRCHECKIN|TESTE123|0|0', destino: 'Aeronave 1', alerta: false, termo: false, peso: 76 }]);
   window.print();
 });
 $('#form-config').addEventListener('submit', (e) => {
