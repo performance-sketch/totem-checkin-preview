@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231516"></script>
+  <script src="assets/api-simulada.js?v=202612231525"></script>
   <meta charset="utf-8">
   <script>/* a barra mostra o link desta tela; recarregar volta para ela */ history.replaceState(null, '', 'equipe');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -38,6 +38,10 @@
     .barra { height:6px; background:#e4e4e4; border-radius:3px; overflow:hidden; margin:8px 0; } .barra i { display:block; height:100%; background:#0a0a0a; } .aero td { padding:7px 0; }
     dialog { border:0; border-radius:16px; padding:26px; width:min(560px,94vw); color:inherit; } dialog::backdrop { background:rgba(0,0,0,.6); } dialog h2 { margin:0 0 14px; font-size:24px; }
     .selfie { width:150px; aspect-ratio:3/4; object-fit:cover; border-radius:12px; border:1px solid var(--linha); display:block; margin:0 0 14px; }
+    .pesando { display:grid; grid-template-columns:minmax(0,1fr); gap:28px; margin-bottom:28px; } .pesando.com-leitor { grid-template-columns:minmax(0,1fr) 340px; } .pesando iframe { width:100%; height:520px; border:0; }
+    .cartao-peso { border:2px solid #0a0a0a; border-radius:16px; padding:24px; min-width:0; } .cartao-peso h2 { font-size:32px; line-height:1.15; margin:0; overflow-wrap:anywhere; } .cartao-peso .topo { display:flex; gap:22px; align-items:center; } .cartao-peso .topo img { width:120px; height:160px; object-fit:cover; border-radius:12px; flex:none; }
+    .peso-grande { font-size:clamp(56px,9vw,104px); font-weight:800; line-height:1; margin:10px 0 0; font-variant-numeric:tabular-nums; } .peso-grande.ok { color:var(--ok); } .cartao-peso dl { margin:22px 0 0; } .proximos { margin:16px 0 0; }
+    @media (max-width:900px) { .pesando.com-leitor { grid-template-columns:minmax(0,1fr); } } @media (max-width:520px) { .cartao-peso { padding:16px; } .cartao-peso .topo { gap:14px; } .cartao-peso .topo img { width:84px; height:112px; } .cartao-peso h2 { font-size:24px; } }
     .agora h2 { font-size:18px; margin:0 0 10px; } .agora .grade { margin:0; } .vivo { border:2px solid #0a0a0a; border-radius:14px; padding:14px 16px; } .vivo strong { display:block; font-size:20px; line-height:1.25; overflow-wrap:anywhere; }
     .etapas { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; list-style:none; margin:12px 0 0; padding:0; font-size:13px; color:var(--suave); } .etapas li { border-top:4px solid #dcdcdc; padding-top:5px; } .etapas .ok { border-color:#0a0a0a; } .etapas .ja { border-color:var(--ok); color:var(--ok); font-weight:700; }
     dl { display:grid; grid-template-columns:140px 1fr; margin:0 0 18px; } dt, dd { margin:0; padding:8px 0; border-bottom:1px solid var(--linha); overflow-wrap:anywhere; } dt { color:var(--suave); }
@@ -60,6 +64,10 @@
         <span class="msg" id="hora" style="margin-right:auto"></span><button id="csv">Baixar planilha</button>
       </div>
       <p class="aviso" id="aviso" hidden></p>
+      <div class="pesando" id="pesando" hidden>
+        <section class="cartao-peso" id="cartao-peso"></section>
+        <iframe id="leitor" title="Câmera da balança" allow="camera" hidden></iframe>
+      </div>
       <section class="agora" id="agora" aria-live="polite"></section>
       <div class="totais" id="totais"></div>
       <div class="filtros" id="filtros"><input type="search" id="busca" placeholder="Nome, reserva, telefone ou documento" aria-label="Buscar passageiro">
@@ -81,8 +89,10 @@
     $('#data').value = hoje();
     // no próprio totem a chave já está salva; em outro aparelho, digite-a (fica só nesta aba)
     const chaveSalva = (() => { try { return JSON.parse(localStorage.getItem('totemCfg') || '{}').chave || ''; } catch { return ''; } })();
-    let pin = '', dados = null, aba = 'lista', pedido = 0;
-    fetch('/api/config').then((r) => r.json()).then((c) => { $('#chave').hidden = !c.exigeChave || Boolean(chaveSalva); }).catch(() => {});
+    let pin = '', dados = null, aba = 'lista', pedido = 0, estacao = false;
+    const cab = () => ({ 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value });
+    if (!USAR_RESERVAS) { for (const s of ['.abas', '#totais', '#situacao', '#voo', '#agora']) $(s).hidden = true; $('#busca').placeholder = 'Nome, telefone ou documento'; }
+    fetch('/api/config').then((r) => r.json()).then((c) => { estacao = Boolean(c.estacao) && ['localhost', '127.0.0.1'].includes(location.hostname); $('#chave').hidden = !c.exigeChave || Boolean(chaveSalva); }).catch(() => {});
 
     async function carregar() {
       const n = ++pedido, r = await fetch(`/api/painel?data=${$('#data').value}${USAR_RESERVAS ? '' : '&reservas=nao'}`, { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } }).catch(() => null);
@@ -90,6 +100,7 @@
       if (n !== pedido || !pin) return false; // mudou a data ou saiu enquanto carregava
       if (!r?.ok) { if (dados) { $('#aviso').hidden = false; $('#aviso').textContent = `Não atualizou: ${d.erro || 'sem conexão'}. Os dados abaixo são os últimos recebidos.`; } else $('#erro').textContent = d.erro || 'Sem conexão. Tente de novo.'; return false; }
       dados = d; $('#entrar').hidden = true; $('#painel').hidden = false; $('#sair').hidden = false;
+      if (!USAR_RESERVAS) { $('#pesando').hidden = $('#data').value !== hoje(); if (estacao && $('#leitor').hidden) { $('#leitor').hidden = false; $('#leitor').src = 'estacao.html?mini'; $('#pesando').classList.add('com-leitor'); } }
       $('#aviso').hidden = !d.aviso; $('#aviso').textContent = d.aviso || '';
       $('#hora').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
       const T = d.totais;
@@ -106,11 +117,41 @@
       if (!pin || !dados || document.hidden) return;
       const eHoje = $('#data').value === hoje(), r = eHoje && await fetch('/api/agora', { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } }).catch(() => null);
       if (eHoje && !r?.ok) return; // sem rede: mantém o último
-      const l = eHoje ? (await r.json()).agora : [], k = l.map((x) => `${x.id}${x.etapa}${x.nome}`).join();
+      const resp = eHoje ? await r.json() : { agora: [] }, l = resp.agora;
+      if (!USAR_RESERVAS) mostrarPesagem(resp);
+      const k = l.map((x) => `${x.id}${x.etapa}${x.nome}`).join();
       $('#agora').innerHTML = l.length ? `<h2>Fazendo o check-in agora</h2><div class="grade">${l.map((x) => { const n = ETAPAS.findIndex(([e]) => e === x.etapa); return `<div class="vivo"><strong>${esc(x.nome)}</strong><span class="cinza">${esc(junta(x.etapa === 'confirmando' ? 'Confirmando a reserva' : x.semReserva ? '' : `Passageiro ${x.numero} de ${x.total}`, x.horario, x.orderNumber, x.origem))}</span><ol class="etapas">${ETAPAS.map(([e, nome], i) => `<li class="${i < n || x.etapa === 'fim' ? 'ok' : i === n ? 'ja' : ''}"${i === n ? ' aria-current="step"' : ''}>${nome}</li>`).join('')}</ol></div>`; }).join('')}</div>` : '';
       if (k !== vivoAntes) { vivoAntes = k; carregar(); } // mudou de etapa: a lista também mudou
     }
-    setInterval(acompanhar, 3000);
+    (async function ciclo() { await acompanhar().catch(() => {}); setTimeout(ciclo, estacao ? 300 : 3000); })();
+
+    // ── quem está se pesando: peso ao vivo e o que a pessoa preencheu ──
+    const paisNome = (c) => { try { return c ? new Intl.DisplayNames(['pt-BR'], { type: 'region' }).of(c) : ''; } catch { return c; } };
+    const preenchido = (f) => [['Documento', f.passaporte], ['Nascimento', String(f.nascimento || '').split('-').reverse().join('/')], ['Telefone', [f.telPais, f.telefone].filter(Boolean).join(' ')], ['E-mail', f.email], ['Instagram', f.instagram],
+      ['Endereço', [f.rua, f.complemento, f.cidade, f.estado, f.cep, paisNome(f.pais)].filter(Boolean).join(', ')], ['Emergência', [f.emNome, f.emRelacao, [f.emTelPais, f.emTelefone].filter(Boolean).join(' ')].filter(Boolean).join(' · ')], ['Termo', 'Assinado']].filter(([, v]) => v);
+    const dl = (l) => `<dl>${l.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}</dl>`;
+    const pegar = (rota, id) => fetch(`/api/${rota}?data=${$('#data').value}&id=${encodeURIComponent(id)}`, { headers: cab() }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    const porFoto = (img, id) => pegar('foto', id).then((d) => { if (/^data:image\/jpeg;base64,/.test(d.foto || '')) { img.src = d.foto; img.hidden = false; } });
+    const FASE = { esperando: 'Pode subir na balança', medindo: 'Pesando…', descer: 'A pessoa anterior precisa descer da balança', peso: 'Peso registrado' };
+    let naTela = null;
+    function mostrarPesagem({ agora, balanca }) {
+      let p = balanca?.pessoa;
+      if (!balanca) { // sem a câmera deste computador: usa a etapa de quem está no aparelho
+        const x = agora.find((a) => a.etapa === 'pesagem') || agora.find((a) => a.etapa === 'fim');
+        p = x && { id: x.id, nome: x.nome, estado: x.etapa === 'fim' ? 'peso' : 'esperando', kg: x.etapa === 'fim' ? dados.passageiros.find((q) => q.id === x.id)?.peso : null };
+      }
+      const c = $('#cartao-peso'), id = p?.id || '';
+      if (id !== naTela) {
+        naTela = id;
+        c.innerHTML = p ? `<div class="topo"><img alt="Foto do passageiro" hidden><div><h2>${esc(p.nome)}</h2><p class="cinza" id="fase" role="status"></p></div></div><p class="peso-grande" id="peso-grande"></p><div id="dados-pax"></div><p class="cinza proximos" id="proximos"></p>` : '<h2>Ninguém para pesar agora</h2><p class="cinza">Quando o passageiro terminar o formulário no celular, ele aparece aqui.</p>';
+        if (p) { porFoto(c.querySelector('img'), id); pegar('ficha', id).then((d) => { if (naTela === id) $('#dados-pax').innerHTML = d.ficha ? dl(preenchido(d.ficha)) : '<p class="cinza">Formulário não enviado: assinar no balcão.</p>'; }); }
+      }
+      if (!p) return;
+      const f = $('#fase'), g = $('#peso-grande'), prox = balanca?.proximos || [];
+      if (f.textContent !== FASE[p.estado]) f.textContent = FASE[p.estado];
+      g.textContent = p.kg == null ? '– – kg' : kg(p.kg); g.classList.toggle('ok', p.estado === 'peso');
+      $('#proximos').textContent = prox.length ? `Próximos: ${prox.join(', ')}` : '';
+    }
     const simples = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     function filtrados() {
       const t = simples($('#busca').value).trim(), num = t.replace(/\D/g, ''), sit = $('#situacao').value, voo = $('#voo').value;
@@ -129,6 +170,11 @@
         return;
       }
       const l = filtrados();
+      if (!USAR_RESERVAS) {
+        $('#saida').innerHTML = l.length ? `<div class="rolagem"><table><thead><tr><th>Passageiro</th><th class="medio">Contato</th><th class="largo">Documento</th><th class="n">Peso</th><th>Hora</th></tr></thead><tbody>${[...l].sort((a, b) => b.hora.localeCompare(a.hora)).map((p) => `
+          <tr class="linha" data-id="${esc(p.id)}"><td><button>${esc(p.nome)}</button>${p.termo ? '' : '<br><small>Termo pendente</small>'}</td><td class="medio">${esc(p.telefone || '—')}<br><small>${esc(p.email)}</small></td><td class="largo">${esc(p.documento || '—')}</td><td class="n"><b>${kg(p.peso)}</b>${p.motivo ? `<br><small>${esc(MOTIVO[p.motivo] || p.motivo)}</small>` : p.manual ? '<br><small>digitado</small>' : ''}</td><td>${esc(p.hora)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="msg">${dados.passageiros.length ? 'Nenhum passageiro com essa busca.' : 'Ninguém se pesou nesta data.'}</p>`;
+        return;
+      }
       $('#saida').innerHTML = l.length ? `<div class="rolagem"><table><thead><tr><th>Voo</th><th>Passageiro</th><th class="largo">Contato</th><th class="largo">Documento</th><th class="medio">Termo</th><th class="n">Peso</th><th class="medio">Aeronave</th><th>Situação</th></tr></thead><tbody>${l.map((p) => `
         <tr class="linha" data-id="${esc(p.id)}"><td><b>${esc(p.horario || '—')}</b><br><small class="medio">${esc(p.produto)}</small></td><td><button>${esc(p.nome)}</button><br><small>${esc(p.orderNumber)}</small></td><td class="largo">${esc(p.telefone || '—')}<br><small>${esc(p.email)}</small></td><td class="largo">${esc(p.documento || '—')}</td>
         <td class="medio">${p.termo ? 'Assinado' : '<b>Pendente</b>'}</td><td class="n"><b>${kg(p.peso)}</b>${p.manual ? '<br><small>digitado</small>' : ''}</td><td class="medio">${esc(p.aeronave || '—')}<br><small>${esc(p.assento)}</small></td><td>${sit(p)}${p.hora ? `<br><small>${esc(p.hora)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="msg">${dados.passageiros.length ? 'Nenhum passageiro com esses filtros.' : 'Nenhum passageiro nesta data.'}</p>`;
@@ -137,20 +183,24 @@
     $('#saida').addEventListener('click', (e) => {
       const p = dados?.passageiros.find((x) => x.id === e.target.closest('tr.linha')?.dataset.id); if (!p) return;
       $('#ficha').innerHTML = `<h2>${esc(p.nome)}</h2><img class="selfie" alt="Selfie do passageiro" hidden><dl>${campos(p).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}</dl><form method="dialog"><button class="preto">Fechar</button></form>`; $('#ficha').showModal();
+      if (!USAR_RESERVAS) { // só o peso e o que a pessoa preencheu
+        const alvo = $('#ficha dl'); alvo.innerHTML = '';
+        pegar('ficha', p.id).then((d) => { alvo.outerHTML = dl([['Peso', kg(p.peso) + (p.manual ? ' (digitado pelo atendente)' : '')], ...(p.motivo ? [['Atenção', MOTIVO[p.motivo] || p.motivo]] : []), ['Check-in às', p.hora], ...(d.ficha ? preenchido(d.ficha) : [['Termo', p.termo ? 'Assinado' : 'Pendente']])]); });
+      }
       const img = $('#ficha .selfie'); // a ficha pode ter mudado quando a foto chegar
       if (p.situacao !== 'falta') fetch(`/api/foto?data=${dados.data}&id=${encodeURIComponent(p.id)}`, { headers: { 'x-painel-pin': pin, 'x-totem-chave': chaveSalva || $('#chave').value } })
         .then((r) => r.ok ? r.json() : {}).then((d) => { if (/^data:image\/jpeg;base64,/.test(d.foto || '')) { img.src = d.foto; img.hidden = false; } }).catch(() => {});
     });
     $('#csv').onclick = () => { // planilha com os filtros atuais; ' na frente impede o Excel de executar fórmula vinda de um nome
       const c = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
-      const col = [['Data', () => dados.data], ['Horário', (p) => p.horario], ['Voo', (p) => p.produto], ['Reserva', (p) => p.orderNumber], ['Passageiro', (p) => p.nome], ['Titular', (p) => p.titular], ['Documento', (p) => p.documento], ['Telefone', (p) => p.telefone], ['E-mail', (p) => p.email], ['País', (p) => p.pais], ['Idioma', (p) => p.idioma], ['Termo', (p) => p.termo ? 'Assinado' : 'Pendente'], ['Peso (kg)', (p) => p.peso == null ? '' : String(p.peso).replace('.', ',')], ['Peso digitado', (p) => p.manual ? 'Sim' : ''], ['Aeronave', (p) => p.aeronave], ['Assento', (p) => p.assento], ['Situação', (p) => SIT[p.situacao]], ['Motivo', (p) => MOTIVO[p.motivo] || p.motivo], ['Check-in às', (p) => p.hora]];
+      const col = [['Data', () => dados.data], ['Horário', (p) => p.horario], ['Voo', (p) => p.produto], ['Reserva', (p) => p.orderNumber], ['Passageiro', (p) => p.nome], ['Titular', (p) => p.titular], ['Documento', (p) => p.documento], ['Telefone', (p) => p.telefone], ['E-mail', (p) => p.email], ['País', (p) => p.pais], ['Idioma', (p) => p.idioma], ['Termo', (p) => p.termo ? 'Assinado' : 'Pendente'], ['Peso (kg)', (p) => p.peso == null ? '' : String(p.peso).replace('.', ',')], ['Peso digitado', (p) => p.manual ? 'Sim' : ''], ['Aeronave', (p) => p.aeronave], ['Assento', (p) => p.assento], ['Situação', (p) => SIT[p.situacao]], ['Motivo', (p) => MOTIVO[p.motivo] || p.motivo], ['Check-in às', (p) => p.hora]].filter(([n]) => USAR_RESERVAS || !['Horário', 'Voo', 'Reserva', 'Titular', 'Idioma', 'Aeronave', 'Assento', 'Situação'].includes(n));
       const txt = '\ufeff' + [col.map(([n]) => c(n)), ...(aba === 'lista' ? filtrados() : dados.passageiros).map((p) => col.map(([, f]) => c(f(p))))].map((l) => l.join(';')).join('\r\n');
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })), download: `passageiros-${dados.data}.csv` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
     document.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => { aba = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-pressed', x === b)); desenhar(); }; });
-    $('#entrar').onsubmit = (e) => { e.preventDefault(); $('#erro').textContent = ''; pin = $('#pin').value; if (pin) carregar(); };
+    $('#entrar').onsubmit = (e) => { e.preventDefault(); $('#erro').textContent = ''; pin = $('#pin').value; if (pin) carregar().then((ok) => ok && acompanhar()); };
     $('#sair').onclick = () => location.reload(); // some tudo da tela, inclusive o PIN
-    $('#data').onchange = () => $('#data').value && carregar();
+    $('#data').onchange = () => { if ($('#data').value) { naTela = null; carregar(); } };
     $('#busca').oninput = $('#situacao').onchange = $('#voo').onchange = desenhar;
     setInterval(() => dados && carregar(), 30000);
   </script>

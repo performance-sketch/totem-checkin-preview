@@ -4,9 +4,9 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231516';
-import { localizar, leituraSegura } from './localizador.js?v=202612231516';
-import { Posicoes } from './posicoes.js?v=202612231516';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231525';
+import { localizar, leituraSegura } from './localizador.js?v=202612231525';
+import { Posicoes } from './posicoes.js?v=202612231525';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];

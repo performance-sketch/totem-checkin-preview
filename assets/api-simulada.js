@@ -320,7 +320,7 @@
   }
 
   // netlify/functions/_lib/consolidado.mjs
-  function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, sessoes = [] }) {
+  function consolidar({ data, reservas: reservas2, checkins = {}, termos = {}, fichas = {}, sessoes = [] }) {
     const lugar = /* @__PURE__ */ new Map();
     for (const s of sessoes) {
       for (const a of s.aeronaves) for (const p2 of a.pax) lugar.set(p2.id, { aeronave: a.nome, assento: p2.assento || "" });
@@ -366,6 +366,7 @@
     }
     for (const [k, reg] of Object.entries(checkins)) {
       if (vistos.has(k) || !reg?.orderNumber) continue;
+      const f = fichas[`${k}-0`] || {};
       for (const [i, ck] of Object.entries(reg.pax || {})) linhas.push(linha(`${reg.orderNumber}:${reg.item}:${i}`, {
         nome: ck.nome || `Passageiro ${Number(i) + 1}`,
         horario: reg.semReserva ? "" : horaLocal(reg.inicio),
@@ -373,10 +374,10 @@
         produto: reg.produto,
         orderNumber: reg.orderNumber,
         titular: "",
-        documento: "",
-        telefone: "",
-        email: "",
-        pais: "",
+        documento: f.passaporte || "",
+        telefone: [f.telPais, f.telefone].filter(Boolean).join(" "),
+        email: f.email || "",
+        pais: f.pais || "",
         idioma: "",
         termo: Boolean(termos[k]?.pax?.[i]?.ok),
         foraDaLista: !reg.semReserva
@@ -524,7 +525,18 @@
     "POST totem-form": (c) => {
       const data = hojeLocal(), { r, it } = itemDe(c.orderNumber, Number(c.item), data), d = validarFormulario(c.dados);
       marcarForms(data, r.orderNumber, it.indice, [Number(c.indice)], { [c.indice]: { primeiroNome: d.primeiroNome, sobrenome: d.sobrenome } });
+      if (it.semReserva) {
+        const { assinatura, foto, ...ficha } = d, db = ler(), limite = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+        for (const k of Object.keys(db)) if (k.startsWith("ficha/") && k.split("/")[1] < limite) delete db[k];
+        db[`ficha/${data}/${r.orderNumber}-0-${Number(c.indice)}`] = ficha;
+        gravar(db);
+        rotas["POST foto"]({ orderNumber: r.orderNumber, item: 0, indice: c.indice, foto });
+      }
       return { enviado: true, reserva: montar(r, it, data) };
+    },
+    "GET ficha": (_c, url, headers) => {
+      if (headers["x-painel-pin"] !== PIN) throw new Erro(403, "PIN incorreto (na pr\xE9via: 1234)");
+      return { ficha: ler()[`ficha/${url.searchParams.get("data")}/${String(url.searchParams.get("id")).replaceAll(":", "-")}`] || null };
     },
     "POST totem-qr": (c) => {
       const t = lerToken(c.token);
@@ -605,7 +617,7 @@
       const db = ler();
       const sessoes = Object.entries(db).filter(([k]) => k.startsWith(`sessao/${data}/`)).map(([, s]) => ({ produto: s.produto, productCode: s.productCode, horario: horaLocal(s.inicio), inicio: s.inicio, ...resumoSessao(s) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
       const porReserva = (tipo) => Object.fromEntries(Object.entries(db).filter(([k]) => k.startsWith(`${tipo}/${data}/`)).map(([k, v]) => [k.split("/").slice(2).join("/"), v]));
-      return { data, sessoes, aviso: "", ...consolidar({ data, reservas: url.searchParams.get("reservas") === "nao" ? [] : reservas(data), checkins: porReserva("checkin"), termos: porReserva("pre"), sessoes }) };
+      return { data, sessoes, aviso: "", ...consolidar({ data, reservas: url.searchParams.get("reservas") === "nao" ? [] : reservas(data), checkins: porReserva("checkin"), termos: porReserva("pre"), fichas: porReserva("ficha"), sessoes }) };
     }
   };
   var fetchOriginal = window.fetch.bind(window);

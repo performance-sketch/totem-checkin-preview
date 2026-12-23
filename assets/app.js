@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231516';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231516';
-import { cantosValidos } from './visor.js?v=202612231516';
-import { montarFormulario } from './formulario.js?v=202612231516';
-import { USAR_RESERVAS } from './modo.js?v=202612231516';
-import { criarAndamento } from './andamento.js?v=202612231516';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231516';
+import { TEXTOS } from './i18n.js?v=202612231525';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231525';
+import { cantosValidos } from './visor.js?v=202612231525';
+import { montarFormulario } from './formulario.js?v=202612231525';
+import { USAR_RESERVAS } from './modo.js?v=202612231525';
+import { criarAndamento } from './andamento.js?v=202612231525';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231525';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -470,6 +470,7 @@ async function esperarPeso(p) {
       $('#peso-valor').textContent = kg != null ? `${kg} kg` : '';
       if (d.estado === 'peso') return registrarPeso(d.kg, false);
       if (d.ligada) $('#peso-aviso').hidden = true; else balancaFalhou();
+      if (semReserva()) $('#peso-titulo').textContent = t(d.estado === 'fila' ? 'filaTitulo' : 'podePesar');
       $('#anel').className = d.estado === 'medindo' ? 'anel medindo' : 'anel';
       $('#peso-msg').textContent = t({ medindo: 'estabilizando', descer: 'pesagemDescer', fila: 'filaBalanca' }[d.estado] || 'pesagemInstr');
     } catch { if (++falhas > 3 && vale()) balancaFalhou(); }
@@ -520,6 +521,7 @@ aoEntrar.pesagem = () => {
   $('#peso-progresso').textContent = semReserva() ? '' : t('progresso', fila.indexOf(p) + 1, fila.length);
   $('#peso-pontos').innerHTML = fila.map((x) => `<i class="${x === p ? 'atual' : x.peso != null ? 'ok' : x.ausente ? 'pulado' : ''}"></i>`).join('');
   $('#peso-pax').textContent = nomePax(p);
+  if (semReserva()) { $('#peso-progresso').textContent = nomePax(p); $('#peso-titulo').textContent = t('podePesar'); $('#peso-pax').textContent = ''; }
   $('#peso-aviso').hidden = true;
   $('#btn-pesar-de-novo').hidden = true;
   $('#simulador').hidden = cfg.modo !== 'simulador'; // só quando escolhido na configuração (teste sem balança)
