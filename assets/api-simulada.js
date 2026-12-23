@@ -31,6 +31,7 @@
       ...fone ? [{ label: "Mobile", value: fone }] : []
     ]
   });
+  var refazSempre = (orderNumber) => ["DEMO101", "DEMO105"].includes(orderNumber);
   function reservasDemo(dataLocal) {
     const as = (hhmm) => (/* @__PURE__ */ new Date(`${dataLocal}T${hhmm}:00${FUSO()}`)).toISOString();
     const item = (produto, codigo, hhmm, pax, participants) => ({
@@ -294,7 +295,7 @@
         const p2 = it.participantes[i] || (i === 0 && !it.participantes.length ? r.cliente : {});
         const ja = feito?.pax?.[i];
         const f = pre.pax[i];
-        return { indice: i, primeiroNome: f?.primeiroNome || p2.primeiroNome || "", sobrenome: f?.sobrenome || p2.sobrenome || "", formOk: Boolean(f), feito: Boolean(ja), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
+        return { indice: i, primeiroNome: f?.primeiroNome || p2.primeiroNome || "", sobrenome: f?.sobrenome || p2.sobrenome || "", formOk: Boolean(f), feito: Boolean(ja) && !refazSempre(r.orderNumber), aeronaveNome: ja?.aeronaveNome, pendente: ja?.pendente };
       })
     };
   }

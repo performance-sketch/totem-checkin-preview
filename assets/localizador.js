@@ -1,7 +1,7 @@
 // Procura a fileira de dígitos do visor numa área grande da imagem, sem marcação prévia.
 // 1) separa os traços do fundo; 2) agrupa manchas de mesma altura lado a lado (os dígitos);
 // 3) calcula a posição das 5 casas e só aceita se o leitor (visor.js) conseguir ler sem dúvida nenhuma.
-import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231332';
+import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231335';
 
 /** Manchas ligadas (retângulos) dos pontos que se destacam do fundo em volta. */
 function manchas(cinza, w, h, integral, { janela, corte, uniao, sinal }) {
