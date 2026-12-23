@@ -7,7 +7,7 @@
 
 export const VISOR_PADRAO = {
   visorDigitos: 5, visorCasas: 2,   // UPX Blue One 300: 5 dígitos; divisão de 50 g = duas casas
-  visorCor: 'escuro',               // 'escuro' = LCD (dígito escuro em fundo claro); 'claro' = LED
+  visorCor: 'auto',                 // 'escuro' = dígito escuro; 'claro' = dígito claro; 'auto' tenta os dois (a luz azul muda o visor)
   visorEspaco: 30,                  // espaço entre dígitos, em % da largura do dígito
   visorMaxKg: 300, visorDivisao: 50, // divisão em gramas até metade da carga; acima, o dobro (0 = não conferir)
   visorCantos: null,                // [[x,y] ×4], de 0 a 1 no quadro: sup. esq., sup. dir., inf. dir., inf. esq.
@@ -147,7 +147,10 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
     const g = Math.round(Math.abs(kg) * 1000), casa = 1000 / 10 ** casas;
     if (div >= casa && g % div !== 0) { parcial = true; kg = (m[1] ? -1 : 1) * (quilos + 0.5); }
   }
-  return { kg, parcial, incerto: texto.includes('?'), texto, motivo: '', pontos: pontos(estado) };
+  // folga entre o traço aceso mais fraco e o apagado mais forte: compara marcações na busca automática
+  const lig = contrastes.flat().filter((c) => estado(c) === 'ligado'), des = contrastes.flat().filter((c) => estado(c) === 'desligado');
+  const nitidez = (Math.min(...lig.map((c) => c.min)) - Math.max(0, ...des.map((c) => c.max))) / ref;
+  return { kg, parcial, nitidez, incerto: texto.includes('?'), texto, motivo: '', pontos: pontos(estado) };
 }
 
 /** Só libera o peso depois de N quadros seguidos próximos (até 1 kg): descarta leitura solta sem exigir decimais iguais. */
@@ -169,8 +172,20 @@ export function recorte(cantos, W, H, folga = 0.2) {
   return { x, y, w: Math.min(W, Math.ceil(Math.max(...xs) + fx)) - x, h: Math.min(H, Math.ceil(Math.max(...ys) + fy)) - y };
 }
 
-export function paraCinza({ data, width: w, height: h }) {
-  const cinza = new Uint8ClampedArray(w * h);
-  for (let i = 0, j = 0; i < cinza.length; i++, j += 4) cinza[i] = data[j] * 0.299 + data[j + 1] * 0.587 + data[j + 2] * 0.114;
+/**
+ * Tons de cinza pelo canal que mais separa dígito e fundo, inclusive com o visor azul aceso:
+ * dígito escuro → canal mais forte (o azul vira fundo claro); dígito claro → canal mais fraco (o azul vira fundo escuro).
+ */
+export function paraCinza({ data, width: w, height: h }, cor = 'escuro') {
+  const cinza = new Uint8ClampedArray(w * h), f = cor === 'claro' ? Math.min : Math.max;
+  for (let i = 0, j = 0; i < cinza.length; i++, j += 4) cinza[i] = f(data[j], data[j + 1], data[j + 2]);
   return { cinza, w, h };
+}
+export const cores = (cor) => (cor === 'auto' || !cor ? ['escuro', 'claro'] : [cor]);
+
+/** A luz azul do visor está acesa? (a balança acende quando alguém sobe) */
+export function visorAzul({ data, width: w, height: h }) {
+  let azuis = 0;
+  for (let j = 0; j < data.length; j += 4) if (data[j + 2] > 80 && data[j + 2] - data[j] > 45 && data[j + 2] - data[j + 1] > 12) azuis++;
+  return azuis / (w * h) > 0.3;
 }

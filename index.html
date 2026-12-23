@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231306"></script>
+  <script src="assets/api-simulada.js?v=202612231314"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="robots" content="noindex">
   <title>Check-in — Vertical Rio</title>
-  <link rel="stylesheet" href="assets/app.css?v=202612231306">
+  <link rel="stylesheet" href="assets/app.css?v=202612231314">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231306"></script>
+  <script type="module" src="assets/app.js?v=202612231314"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234 · celular: celular.html</div>
@@ -159,19 +159,19 @@
           </div>
           <div class="bloco-visor">
             <strong>Câmera no visor da balança</strong>
-            <p class="dica">Aponte a webcam só para o visor. Toque em "Marcar visor" e arraste os 4 cantos até as bordas externas da fileira de dígitos, contando também os apagados. Dica: ao ligar, a balança mostra 8 em todos os dígitos.</p>
+            <p class="dica">Aponte a webcam para o visor: o totem procura os números sozinho. Para mais precisão com a câmera fixa, toque em "Marcar visor" e arraste os 4 cantos até as bordas externas da fileira de dígitos, contando também os apagados. Dica: ao ligar, a balança mostra 8 em todos os dígitos.</p>
             <label>Câmera<select name="cameraId" id="lista-cameras"><option value="">padrão do computador</option></select></label>
             <div class="linha">
               <label>Dígitos<input name="visorDigitos" type="number" min="3" max="7"></label>
               <label>Casas decimais<select name="visorCasas"><option>0</option><option>1</option><option>2</option></select></label>
-              <label>Dígitos na cor<select name="visorCor"><option value="escuro">escura (LCD)</option><option value="claro">clara (LED)</option></select></label>
+              <label>Dígitos na cor<select name="visorCor"><option value="auto">automática</option><option value="escuro">escura (LCD)</option><option value="claro">clara (LED)</option></select></label>
             </div>
             <div class="linha">
               <label>Espaço entre dígitos (%)<input name="visorEspaco" type="number" min="0" max="120" step="5"></label>
               <label>Carga máxima (kg)<input name="visorMaxKg" type="number" min="50" max="1000"></label>
               <label>Divisão (g)<input name="visorDivisao" type="number" min="0" max="1000" step="10"></label>
             </div>
-            <div class="linha"><button type="button" class="btn-sec" id="btn-marcar-visor">Marcar visor</button></div>
+            <div class="linha"><button type="button" class="btn-sec" id="btn-marcar-visor">Marcar visor</button><button type="button" class="btn-sec" id="btn-visor-auto">Procurar sozinho (sem marcação)</button></div>
             <div class="marcar-visor" id="marcar-visor" hidden>
               <video id="video-visor" playsinline muted autoplay></video>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><polygon id="visor-area"/><g id="visor-pontos"></g></svg>

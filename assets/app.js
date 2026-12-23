@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS } from './balanca.js';
-import { cantosValidos } from './visor.js';
+import { TEXTOS } from './i18n.js?v=202612231314';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231314';
+import { cantosValidos } from './visor.js?v=202612231314';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -16,6 +16,8 @@ const CFG_TOTEM = {
   ...CFG_PADRAO,
 };
 const cfg = { ...CFG_TOTEM, ...JSON.parse(localStorage.getItem('totemCfg') || '{}') };
+// configuração salva antes da detecção automática de cor (visor azul): passa para automática
+if (cfg.visorVersao !== 2) { cfg.visorCor = 'auto'; cfg.visorVersao = 2; }
 const salvarCfg = () => localStorage.setItem('totemCfg', JSON.stringify(cfg));
 
 // ── estado da sessão (apagado a cada reinício, por privacidade) ─────────────
@@ -321,14 +323,19 @@ let balanca;
 const estab = new Estabilizador();
 let precisaZerar = false, timerLimite, capturando = false;
 
-// Sem marcação feita, a leitura usa a moldura central: basta enquadrar os dígitos nela.
+// Sem marcação feita, o totem procura os números sozinho na área grande. Estes cantos só abrem a marcação manual.
 const CANTOS_INICIAIS = [[0.25, 0.35], [0.75, 0.35], [0.75, 0.65], [0.25, 0.65]];
 const visorMarcado = () => cantosValidos(cfg.visorCantos);
 
 function iniciarBalanca(extra = {}) {
   balanca?.parar();
-  balanca = new Balanca({ ...cfg, visorCantos: visorMarcado() ? cfg.visorCantos : CANTOS_INICIAIS, ...extra });
+  balanca = new Balanca({ ...cfg, ...extra });
   balanca.addEventListener('quadro', (e) => aoVerVisor(e.detail));
+  balanca.addEventListener('subiu', (e) => { // o visor ficou azul: alguém subiu
+    if (telaAtual !== 'pesagem' || !capturando || precisaZerar) return;
+    estab.subiu(e.detail.em);
+    $('#anel').className = 'anel medindo'; $('#peso-msg').textContent = t('estabilizando');
+  });
   balanca.addEventListener('leitura', (e) => aoLer(e.detail));
   balanca.addEventListener('bruta', (e) => {
     if (telaAtual !== 'config') return;
@@ -379,7 +386,7 @@ function aoLer(l) {
   }
   const anel = $('#anel');
   if (r.estado === 'vazia') { anel.className = 'anel'; $('#peso-valor').textContent = ''; return; }
-  $('#peso-valor').textContent = cfg.mostrarPeso ? `${Math.round(r.kg)} kg` : '';
+  $('#peso-valor').textContent = cfg.mostrarPeso ? `${Math.floor(r.kg)} kg` : '';
   if (r.estado === 'medindo') {
     // parado: o círculo enche até completar 1 s; mexendo: volta a girar
     anel.className = r.progresso > 0.15 ? 'anel firme' : 'anel medindo';
@@ -391,10 +398,10 @@ function aoLer(l) {
 // Texto em cima da imagem: diz o que falta para a câmera funcionar.
 function avisoVisor() {
   const st = balanca?.status;
-  $('#visor-legenda').textContent = st === 'erro' ? t('visorSemCamera') : st !== 'ok' ? t('visorAbrindo') : visorMarcado() ? t('visorBalanca') : t('visorEnquadre');
+  $('#visor-legenda').textContent = st === 'erro' ? t('visorSemCamera') : st !== 'ok' ? t('visorAbrindo') : visorMarcado() || balanca.auto ? t('visorBalanca') : t('visorEnquadre');
   $('#visor-tela').hidden = st !== 'ok';
 }
-// Visor marcado: aparece só o recorte dele. Sem marcação: a imagem inteira com a moldura, para enquadrar.
+// Visor marcado: aparece só o recorte dele. Sem marcação: a imagem inteira, a área de busca e os números achados.
 // Nada disso é gravado ou enviado.
 function aoVerVisor({ leitura, tela, W, H }) {
   if (telaAtual === 'pesagem' && !$('#visor-pax').hidden && capturando) {
@@ -402,9 +409,14 @@ function aoVerVisor({ leitura, tela, W, H }) {
     if (visorMarcado()) { c.width = tela.width; c.height = tela.height; g.drawImage(tela, 0, 0); return; }
     c.width = W; c.height = H;
     g.drawImage(balanca.video, 0, 0, W, H);
-    g.beginPath(); CANTOS_INICIAIS.forEach(([x, y]) => g.lineTo(x * W, y * H)); g.closePath();
-    g.lineWidth = Math.max(3, W / 220); g.strokeStyle = leitura.kg != null ? '#28e07f' : '#ffc928'; g.stroke();
-  } else if (telaAtual === 'config') pintarMarcacao(leitura, W, H);
+    const [x0, y0, x1, y1] = AREA_BUSCA;
+    g.lineWidth = Math.max(3, W / 220); g.strokeStyle = leitura.kg != null ? '#28e07f' : '#ffc928';
+    if (balanca.auto) {
+      const meio = balanca.auto.cantos.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
+      g.beginPath(); balanca.auto.cantos.forEach(([x, y]) => g.lineTo((x + (x - meio[0]) * 0.1) * W, (y + (y - meio[1]) * 0.35) * H)); g.closePath(); g.stroke();
+    } else { g.setLineDash([W / 50, W / 80]); g.strokeRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H); }
+    avisoVisor();
+  } else if (telaAtual === 'config' && marcando) pintarMarcacao(leitura, W, H);
 }
 
 function registrarPeso(kg, manual) {
@@ -569,7 +581,8 @@ function doFormulario() {
 }
 function abrirMarcacao() {
   $('#form-config').elements.modo.value = 'camera';
-  cantos ||= structuredClone(cantosValidos(cfg.visorCantos) ? cfg.visorCantos : CANTOS_INICIAIS);
+  if (!cantos && !visorMarcado() && balanca?.auto) $('#form-config').elements.visorEspaco.value = Math.round(balanca.auto.visorEspaco); // parte do que a busca achou
+  cantos ||= structuredClone(visorMarcado() ? cfg.visorCantos : balanca?.auto?.cantos || CANTOS_INICIAIS);
   marcando = true;
   $('#marcar-visor').hidden = false;
   iniciarBalanca({ ...doFormulario(), visorCantos: cantos });
@@ -605,6 +618,11 @@ $$('.alca').forEach((a, i) => {
   });
 });
 $('#btn-marcar-visor').addEventListener('click', abrirMarcacao);
+$('#btn-visor-auto').addEventListener('click', () => {
+  fecharMarcacao();
+  cfg.visorCantos = null; salvarCfg(); iniciarBalanca();
+  $('#config-msg').textContent = 'Busca automática ligada: o totem procura os números sozinho.';
+});
 // trocar câmera, dígitos, casas etc. com a marcação aberta já reflete na leitura
 $('#form-config').addEventListener('change', (e) => { if (marcando && (e.target.name === 'cameraId' || String(e.target.name).startsWith('visor'))) abrirMarcacao(); });
 aoSair.config = () => { fecharMarcacao(); iniciarBalanca(); }; // sair sem salvar volta ao que estava salvo
@@ -624,7 +642,7 @@ $('#form-config').addEventListener('submit', (e) => {
   salvarCfg();
   fecharMarcacao();
   iniciarBalanca();
-  $('#config-msg').textContent = cfg.modo === 'camera' && !cantosValidos(cfg.visorCantos) ? 'Salvo, mas falta marcar o visor da balança.' : 'Salvo.';
+  $('#config-msg').textContent = cfg.modo === 'camera' && !visorMarcado() ? 'Salvo. O totem vai procurar os números sozinho.' : 'Salvo.';
   carregarServidor();
 });
 $('#modelo-balanca').innerHTML = '<option value="">— escolher —</option>' + Object.entries(MODELOS).map(([k, m]) => `<option value="${k}">${esc(m.nome)}</option>`).join('');

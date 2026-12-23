@@ -4,7 +4,11 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza } from './visor.js';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, cores, visorAzul } from './visor.js?v=202612231314';
+import { localizar } from './localizador.js?v=202612231314';
+
+/** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
+export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
 
 export const CFG_PADRAO = {
   modo: 'camera', baud: 9600, dataBits: 8, parity: 'none', stopBits: 1,
@@ -138,21 +142,46 @@ export class Balanca extends EventTarget {
     await video.play().catch(() => {});
     if (!this._ativo) return;
     this.video = video;
-    this._status(cantosValidos(this.cfg.visorCantos) ? 'ok' : 'erro', cantosValidos(this.cfg.visorCantos) ? '' : 'Visor ainda não marcado na configuração');
+    this._status('ok');
     const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
     const rep = new Repeticao(3);
-    let ultimoQuadro = -1;
+    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferida = 'escuro', corBusca = 0, azul = null;
+    const pinta = (a, w = a.w, h = a.h) => { tela.width = w; tela.height = h; c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, w, h); return c.getImageData(0, 0, w, h); };
     this._timer = setInterval(() => {
-      const W = video.videoWidth, H = video.videoHeight, cantos = this.cfg.visorCantos;
-      if (!W || !cantosValidos(cantos)) return;
+      const W = video.videoWidth, H = video.videoHeight, marcado = cantosValidos(this.cfg.visorCantos);
+      if (!W) return;
       // imagem congelada (cabo, driver) não pode repetir o peso do passageiro anterior
       if (video.currentTime === ultimoQuadro) { rep.limpar(); return; }
       ultimoQuadro = video.currentTime;
-      const a = recorte(cantos, W, H);
-      tela.width = a.w; tela.height = a.h;
-      c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
-      const leitura = lerVisor(paraCinza(c.getImageData(0, 0, a.w, a.h)), cantos.map(([x, y]) => [x * W - a.x, y * H - a.y]), this.cfg);
-      this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura, recorte: a, tela, W, H } }));
+      if (!marcado && !this.auto) { // procura os números na área grande
+        rep.limpar();
+        const agora = performance.now();
+        if (agora >= proximaBusca) {
+          const a = { x: AREA_BUSCA[0] * W, y: AREA_BUSCA[1] * H, w: (AREA_BUSCA[2] - AREA_BUSCA[0]) * W, h: (AREA_BUSCA[3] - AREA_BUSCA[1]) * H };
+          const k = Math.min(1, 640 / a.w), lista = cores(this.cfg.visorCor), cor = lista[corBusca++ % lista.length];
+          const achado = localizar(paraCinza(pinta(a, Math.round(a.w * k), Math.round(a.h * k)), cor), { ...this.cfg, visorCor: cor });
+          if (achado) { this.auto = { cantos: achado.cantos.map(([x, y]) => [(x / k + a.x) / W, (y / k + a.y) / H]), visorEspaco: achado.visorEspaco }; preferida = cor; falhas = 0; }
+          else proximaBusca = performance.now() + Math.max(120, performance.now() - agora); // não ocupa o totem o tempo todo
+        }
+        this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura: { kg: null, texto: '', motivo: 'procurando', pontos: [] }, azul: false, tela, W, H } }));
+        return;
+      }
+      const cantos = marcado ? this.cfg.visorCantos : this.auto.cantos;
+      const a = recorte(cantos, W, H), img = pinta(a), rel = cantos.map(([x, y]) => [x * W - a.x, y * H - a.y]);
+      const op = marcado ? this.cfg : { ...this.cfg, visorEspaco: this.auto.visorEspaco };
+      let leitura;
+      for (const cor of cores(this.cfg.visorCor).sort((p) => (p === preferida ? -1 : 1))) {
+        const l = lerVisor(paraCinza(img, cor), rel, { ...op, visorCor: cor });
+        if (!leitura || l.kg != null) leitura = l;
+        if (l.kg != null) { preferida = cor; break; }
+      }
+      const aceso = visorAzul(img);
+      const acendeu = azul === false && aceso; // só a mudança conta: a luz fica 15 s acesa depois que a pessoa desce
+      azul = aceso;
+      falhas = leitura.kg == null ? falhas + 1 : 0;
+      if (!marcado && falhas > 20) { this.auto = null; falhas = 0; } // ~2,5 s sem ler: câmera ou balança saiu do lugar
+      this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura, azul, tela, W, H } }));
+      if (acendeu && !this._simulando) this.dispatchEvent(new CustomEvent('subiu', { detail: { em: Date.now() } }));
       const kg = rep.adicionar(leitura.kg);
       if (kg != null && !this._simulando) this._leitura({ kg, estavelBalanca: null, incerto: leitura.incerto });
     }, 120);
@@ -176,19 +205,27 @@ export class Balanca extends EventTarget {
 }
 
 /**
+ * Quando alguém sobe (o visor fica azul ou aparece peso), espera 1 s para a pessoa se acomodar e só então conta.
  * O peso só vale depois de ficar estável por 1 s seguido. Oscilação de até 1 kg é ignorada (a pessoa nunca
- * fica imóvel) e o resultado é o quilo inteiro, pela mediana das leituras desse segundo.
+ * fica imóvel) e o resultado é o quilo inteiro, sem as
+ * casas depois da vírgula, pela mediana das leituras desse segundo.
  * Mexeu, a balança marcou instável ou as leituras pararam: a contagem recomeça.
  */
 export class Estabilizador {
-  constructor({ estavelMs = 1000, toleranciaKg = 1, minimoKg = 25, amostras = 3, pausaMaxMs = 800 } = {}) { Object.assign(this, { estavelMs, toleranciaKg, minimoKg, amostras, pausaMaxMs }); this.lista = []; }
-  limpar() { this.lista = []; }
+  constructor({ esperaMs = 1000, estavelMs = 1000, toleranciaKg = 1, minimoKg = 25, amostras = 3, pausaMaxMs = 800 } = {}) { Object.assign(this, { esperaMs, estavelMs, toleranciaKg, minimoKg, amostras, pausaMaxMs }); this.limpar(); }
+  limpar() { this.lista = []; this.subiuEm = null; }
+  /** O visor acendeu: a espera começa a contar daqui, mesmo antes de o número aparecer. */
+  subiu(em = Date.now()) { this.subiuEm ??= em; }
   /** @returns { estado: 'vazia'|'medindo'|'estavel', kg, progresso } progresso de 0 a 1 desse tempo */
   adicionar({ kg, estavelBalanca, em, incerto = false }) {
     const agora = em || Date.now();
-    if (kg < this.minimoKg) { this.limpar(); return { estado: 'vazia', kg, progresso: 0 }; }
-    if (estavelBalanca === false) { this.limpar(); return { estado: 'medindo', kg, progresso: 0 }; }
-    if (this.lista.length && agora - this.lista[this.lista.length - 1].agora > this.pausaMaxMs) this.limpar();
+    // luz acesa há pouco e número ainda subindo não zera a espera
+    if (kg < this.minimoKg) { this.lista = []; if (this.subiuEm != null && (this.pesou || agora - this.subiuEm > 3000)) this.subiuEm = null; this.pesou = false; return { estado: 'vazia', kg, progresso: 0 }; }
+    this.pesou = true;
+    this.subiu(agora);
+    if (agora - this.subiuEm < this.esperaMs) return { estado: 'medindo', kg, progresso: 0 };
+    if (estavelBalanca === false) { this.lista = []; return { estado: 'medindo', kg, progresso: 0 }; }
+    if (this.lista.length && agora - this.lista[this.lista.length - 1].agora > this.pausaMaxMs) this.lista = [];
     this.lista.push({ kg, agora, incerto });
     const oscila = () => { const v = this.lista.map((x) => x.kg); return Math.max(...v) - Math.min(...v); };
     while (oscila() > this.toleranciaKg + 1e-9) this.lista.shift(); // fica só o trecho final já estável
@@ -196,6 +233,6 @@ export class Estabilizador {
     // dígito ilegível o tempo todo = algo cobrindo o visor; oscilação normal sempre tem alguma leitura nítida
     if (progresso < 1 || this.lista.length < this.amostras || this.lista.every((x) => x.incerto)) return { estado: 'medindo', kg, progresso };
     const ord = this.lista.map((x) => x.kg).sort((x, y) => x - y);
-    return { estado: 'estavel', kg: Math.round(ord[Math.floor(ord.length / 2)]), progresso: 1 };
+    return { estado: 'estavel', kg: Math.floor(ord[Math.floor(ord.length / 2)]), progresso: 1 };
   }
 }
