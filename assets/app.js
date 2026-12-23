@@ -4,11 +4,11 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231433';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231433';
-import { cantosValidos } from './visor.js?v=202612231433';
-import { montarFormulario } from './formulario.js?v=202612231433';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231433';
+import { TEXTOS } from './i18n.js?v=202612231439';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231439';
+import { cantosValidos } from './visor.js?v=202612231439';
+import { montarFormulario } from './formulario.js?v=202612231439';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231439';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -139,6 +139,11 @@ function montarTeclado(el, linhas, aoTecla, { espaco = true } = {}) {
   fim.append(Object.assign(document.createElement('button'), { className: 'tecla', textContent: '⌫', type: 'button', ariaLabel: t('apagar'), onclick: () => aoTecla('APAGAR') }));
   el.append(fim);
 }
+// No smartphone, quem abre é o teclado do próprio aparelho; no tablet do totem continua o da tela.
+// Mede a tela e a largura, nunca a altura da janela: ela encolhe quando o teclado abre.
+const noCelular = () => Math.min(screen.width, screen.height) < 600 || innerWidth <= 620;
+const marcarCelular = () => document.documentElement.classList.toggle('celular', noCelular());
+marcarCelular(); window.addEventListener('resize', marcarCelular);
 const montarTecladoBusca = () => montarTeclado($('#teclado'), LETRAS, teclaBusca);
 
 function teclaBusca(c) {
@@ -155,16 +160,19 @@ function teclaBusca(c) {
 function pintarBusca() {
   $('#texto-busca').textContent = S.termo;
   $('#placeholder-busca').hidden = Boolean(S.termo);
+  const e = $('#entrada-busca'); if (e.value.toUpperCase() !== S.termo) e.value = S.termo;
   $('#btn-buscar').disabled = S.termo.replace(/\s/g, '').length < 3;
 }
 // teclado físico também funciona (sem abrir o teclado do Windows)
 document.addEventListener('keydown', (e) => {
-  if (telaAtual !== 'inicio' || !$('#modal-pin').hidden) return;
+  if (telaAtual !== 'inicio' || !$('#modal-pin').hidden || e.target.matches?.('input')) return;
   if (e.key === 'Enter') return !$('#btn-buscar').disabled && buscar();
   if (e.key === 'Backspace') return teclaBusca('APAGAR');
   if (e.key.length === 1 && /[\p{L}\p{N} +'-]/u.test(e.key)) teclaBusca(e.key);
 });
 $('#btn-buscar').addEventListener('click', () => buscar());
+$('#entrada-busca').addEventListener('input', (e) => { S.termo = e.target.value.toUpperCase(); $('#aviso-busca').hidden = true; pintarBusca(); reiniciarInatividade(); });
+$('#busca-celular').addEventListener('submit', (e) => { e.preventDefault(); if ($('#btn-buscar').disabled) return; $('#entrada-busca').blur(); buscar(); });
 
 async function buscar() {
   const termo = S.termo.trim();
@@ -561,6 +569,11 @@ function teclado(titulo, { mascara, validar }) {
     const m = $('#modal-pin'); m.hidden = false;
     $('#pin-titulo').textContent = titulo;
     $('#pin-erro').hidden = true;
+    const nativo = $('#pin-entrada');
+    Object.assign(nativo, { type: mascara ? 'password' : 'text', inputMode: mascara ? 'numeric' : 'decimal', maxLength: 8, value: '' });
+    nativo.oninput = () => { v = nativo.value.replace(',', '.').replace(mascara ? /\D/g : /[^\d.]/g, ''); };
+    nativo.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#pin-ok').click(); } };
+    if (noCelular()) nativo.focus();
     const pinta = () => { $('#pin-campo').textContent = mascara ? '•'.repeat(v.length) : v.replace('.', ','); };
     montarTeclado($('#pin-teclado'), mascara ? ['123', '456', '789', '0'] : ['123', '456', '789', ',0'], (c) => {
       if (c === 'APAGAR') v = v.slice(0, -1); else if (c === 'LIMPAR') v = '';
@@ -568,11 +581,11 @@ function teclado(titulo, { mascara, validar }) {
       pinta();
     }, { espaco: false });
     pinta();
-    const fim = (r) => { m.hidden = true; ok(r); };
+    const fim = (r) => { nativo.blur(); nativo.value = ''; m.hidden = true; ok(r); };
     $('#pin-cancelar').onclick = () => fim(null);
     $('#pin-ok').onclick = async () => {
       const r = await validar(v);
-      if (r === false) { $('#pin-erro').textContent = t('pinErrado'); $('#pin-erro').hidden = false; v = ''; pinta(); return; }
+      if (r === false) { $('#pin-erro').textContent = t('pinErrado'); $('#pin-erro').hidden = false; v = ''; nativo.value = ''; pinta(); return; }
       fim(r);
     };
   });

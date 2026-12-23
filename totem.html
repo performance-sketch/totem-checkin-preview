@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <script src="assets/api-simulada.js?v=202612231433"></script>
+  <script src="assets/api-simulada.js?v=202612231439"></script>
   <meta charset="utf-8">
   <script>/* um endereço só: a barra mostra sempre a raiz; recarregar volta para esta tela */ try { sessionStorage.setItem('vrTela', 'totem.html'); } catch {} history.replaceState(null, '', './');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -13,11 +13,11 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/app.css?v=202612231433">
-  <link rel="stylesheet" href="assets/formulario.css?v=202612231433">
+  <link rel="stylesheet" href="assets/app.css?v=202612231439">
+  <link rel="stylesheet" href="assets/formulario.css?v=202612231439">
   <script src="assets/vendor/qrcode.js" defer></script>
   <script src="assets/vendor/jsQR.js" defer></script>
-  <script type="module" src="assets/app.js?v=202612231433"></script>
+  <script type="module" src="assets/app.js?v=202612231439"></script>
 </head>
 <body>
   <div id="faixa-demo" hidden>PRÉVIA — reservas fictícias · PIN 1234</div>
@@ -34,6 +34,7 @@
       </div>
       <h1 data-t="tituloBusca"></h1>
       <div class="campo" id="campo-busca" aria-live="polite"><span id="texto-busca"></span><span class="cursor"></span><span class="placeholder" id="placeholder-busca" data-t="placeholderBusca"></span></div>
+      <form class="busca-celular" id="busca-celular" autocomplete="off"><label for="entrada-busca" data-t="placeholderBusca"></label><input class="campo" id="entrada-busca" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"></form>
       <p class="aviso" id="aviso-busca" hidden></p>
       <div class="teclado" id="teclado"></div>
       <button class="btn-principal" id="btn-buscar" data-t="buscar" disabled></button>
@@ -244,6 +245,7 @@
     <div class="caixa">
       <h2 id="pin-titulo"></h2>
       <div class="campo pequeno" id="pin-campo"></div>
+      <input class="campo pequeno" id="pin-entrada" autocomplete="off" enterkeyhint="done" aria-labelledby="pin-titulo">
       <div class="teclado numerico" id="pin-teclado"></div>
       <p class="aviso" id="pin-erro" hidden></p>
       <div class="acoes"><button class="btn-sec" id="pin-cancelar" data-t="cancelar"></button><button class="btn-principal" id="pin-ok">OK</button></div>
