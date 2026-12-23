@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231601';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231601';
-import { cantosValidos } from './visor.js?v=202612231601';
-import { montarFormulario } from './formulario.js?v=202612231601';
-import { USAR_RESERVAS } from './modo.js?v=202612231601';
-import { criarAndamento } from './andamento.js?v=202612231601';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231601';
+import { TEXTOS } from './i18n.js?v=202612231628';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231628';
+import { cantosValidos } from './visor.js?v=202612231628';
+import { montarFormulario } from './formulario.js?v=202612231628';
+import { USAR_RESERVAS } from './modo.js?v=202612231628';
+import { criarAndamento } from './andamento.js?v=202612231628';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231628';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -357,7 +357,7 @@ aoEntrar.form = () => {
     async aoSair() { if (await confirmar(t('cancelarPesagem'))) reiniciarTudo(); },
     aoAusente: livre ? undefined : marcarAusente,
     aoAvancar(d) { if (livre) { p.nome = `${d.primeiroNome} ${d.sobrenome}`.trim(); avisarEquipe(); } }, // a equipe já vê o nome
-    aoPular() { p.formDepois = true; proximoOuConcluir(); }, // o envio falhou: assina no balcão (termo pendente)
+    aoPular: livre ? undefined : () => { p.formDepois = true; proximoOuConcluir(); }, // o envio falhou: assina no balcão (termo pendente)
     evitarCamera: () => (cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0]?.getSettings().deviceId : ''),
     async enviar(dados) {
       const d = await api('totem-form', { orderNumber: r.orderNumber, item: r.item, indice: p.indice, dados });
@@ -865,6 +865,7 @@ $('#btn-testar').addEventListener('click', () => {
 async function carregarServidor() {
   try {
     servidor = await api('config');
+    document.body.classList.toggle('nuvem', Boolean(servidor.nuvem)); // espaço para o selo do Netlify não cobrir os botões
     $('#faixa-demo').hidden = !servidor.demo;
     $('#demo-qr').hidden = !servidor.demo;
     if (servidor.exigeChave && !cfg.chave) ir('config');

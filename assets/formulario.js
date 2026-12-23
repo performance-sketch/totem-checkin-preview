@@ -7,7 +7,7 @@ const T = {
     primeiroNome: 'Nome', sobrenome: 'Sobrenome', passaporte: 'Passaporte', passaporteDica: 'Brasileiros podem usar RG ou CPF.', telefone: 'Telefone', telPais: 'Código do país', numero: 'Número com DDD', email: 'E-mail', email2: 'Confirme o e-mail', instagram: 'Instagram', opcional: 'opcional',
     nascimento: 'Data de nascimento', endereco: 'Endereço', rua: 'Rua e número', complemento: 'Complemento', cidade: 'Cidade', estado: 'Estado', cep: 'CEP', pais: 'País', escolha: 'Escolha',
     emTexto: 'Informe alguém de confiança que não vai participar do voo.', emNome: 'Nome completo', emRelacao: 'Relação com você', emRelacaoDica: 'Por exemplo: mãe, marido, amiga.',
-    assinatura: 'Assinatura', assine: 'Assine com o dedo no quadro.', limpar: 'Limpar', foto: 'Foto', fotoDica: 'Tire uma foto do seu rosto.', abrirCamera: 'Abrir câmera', tirar: 'Tirar foto', outra: 'Tirar outra', trocar: 'Trocar câmera', arquivo: 'Escolher uma foto', semCamera: 'Não foi possível abrir a câmera. Permita o acesso ou escolha uma foto.',
+    assinatura: 'Assinatura', assine: 'Assine com o dedo no quadro.', limpar: 'Limpar', foto: 'Foto', fotoDica: 'Tire uma foto do seu rosto.', abrirCamera: 'Abrir câmera', tirar: 'Tirar foto', outra: 'Tirar outra', trocar: 'Trocar câmera', semCamera: 'Não foi possível abrir a câmera. Permita o uso da câmera para este site nas configurações do navegador e toque de novo.', fotoAntiga: 'Tire a foto agora, pela câmera.', fotoGrande: 'A foto não pôde ser preparada. Tire outra.',
     faltaCampo: 'Preencha este campo.', emailInvalido: 'Confira o e-mail.', emailDiferente: 'Os e-mails não são iguais.', telInvalido: 'Confira o telefone.', dataInvalida: 'Confira a data.', faltaAssinatura: 'Assine para continuar.', faltaFoto: 'Tire uma foto para continuar.', erro: 'Não foi possível enviar. Seus dados continuam aqui: tente de novo.', erroCampo: 'Confira os dados deste campo.', termos: 'Termos e Condições',
     termo: ['Declaro que vou participar de um voo de helicóptero, promovido pela Vertical Rio Serviços de Turismo LTDA, CNPJ 48.329.091/0001-30, e operado por um Operador Aéreo certificado pela ANAC, por minha livre vontade, e que estou física e clinicamente apto(a) para o voo.', 'Declaro que li e concordo com os termos e condições de prestação de serviços disponíveis em {link}.', 'Declaro que, conforme os Termos e Condições, estou ciente de que, independentemente da rota contratada, certos pontos podem ter limitações de visibilidade e restrições de voo por razões operacionais.', 'Declaro que participarei da instrução de segurança antes da atividade e que esclarecerei todas as minhas dúvidas sobre ela, sobre os procedimentos normais e sobre os procedimentos de emergência.', 'Autorizo a Vertical Rio a utilizar as imagens cedidas e/ou compartilhadas, assim como meu nome e minha imagem pessoal, em redes sociais e/ou outras mídias, com ou sem fins lucrativos, sem notificação prévia e com uso irrestrito, sem remuneração por colaboração e/ou participação pessoal. O uso das imagens, produções audiovisuais e nome deve ocorrer somente nos limites aqui estabelecidos, desde que não haja distorção de sua finalidade.'],
   },
@@ -16,7 +16,7 @@ const T = {
     primeiroNome: 'First name', sobrenome: 'Last name', passaporte: 'Passport', passaporteDica: 'Passport number.', telefone: 'Phone', telPais: 'Country code', numero: 'Phone number', email: 'Email', email2: 'Confirm your email', instagram: 'Instagram', opcional: 'optional',
     nascimento: 'Birth date', endereco: 'Home address', rua: 'Street address', complemento: 'Address line 2', cidade: 'City', estado: 'State / Province', cep: 'Postal / ZIP code', pais: 'Country', escolha: 'Please select',
     emTexto: 'Enter the contact information of someone you trust and won’t be participating in the activity.', emNome: 'Full name', emRelacao: 'Relationship to you', emRelacaoDica: 'For example: mother, husband, friend.',
-    assinatura: 'Signature', assine: 'Sign in the box with your finger.', limpar: 'Clear', foto: 'Photo', fotoDica: 'Take a photo of your face.', abrirCamera: 'Open camera', tirar: 'Take photo', outra: 'Take another', trocar: 'Switch camera', arquivo: 'Choose a photo', semCamera: 'We could not open the camera. Allow access or choose a photo.',
+    assinatura: 'Signature', assine: 'Sign in the box with your finger.', limpar: 'Clear', foto: 'Photo', fotoDica: 'Take a photo of your face.', abrirCamera: 'Open camera', tirar: 'Take photo', outra: 'Take another', trocar: 'Switch camera', semCamera: 'We could not open the camera. Allow camera access for this site in your browser settings and tap again.', fotoAntiga: 'Please take the photo now, with the camera.', fotoGrande: 'We could not process the photo. Please take another.',
     faltaCampo: 'Please fill in this field.', emailInvalido: 'Please check the email.', emailDiferente: 'The emails do not match.', telInvalido: 'Please check the phone number.', dataInvalida: 'Please check the date.', faltaAssinatura: 'Please sign to continue.', faltaFoto: 'Please take a photo to continue.', erro: 'We could not send the form. Your details are still here: please try again.', erroCampo: 'Please check this field.', termos: 'Terms and Conditions',
     termo: ['I declare I’m about to participate in a helicopter flight, promoted by Vertical Rio Serviços de Turismo LTDA, CNPJ 48.329.091/0001-30 and operated by an ANAC-certified Air Operator, by my own will and I’m physically and clinically able to the flight.', 'I declare that I have read and agree with the terms and conditions on the provision of services available at {link}.', 'I declare that, as stated in the Terms and Conditions, I am aware that, regardless of the contracted route, certain points may have visibility limitations and flight restrictions due to operational reasons.', 'I declare that I will participate in the safety briefing prior to the activity and that I will clarify all my questions related to it, to the normal procedures and to the emergency procedures.', 'I allow Vertical Rio to make use of the assigned images and/or shared images, as well as my name and personal image; in social media and/or other media, profit or non-profit, without prior notification and with unrestricted use, without remuneration for collaboration and/or personal participation. The use of the images, audiovisual productions and name, should occur only within the limits established here, provided that there is no distortion of its purpose.'],
   },
@@ -25,13 +25,26 @@ const T = {
     primeiroNome: 'Nombre', sobrenome: 'Apellido', passaporte: 'Pasaporte', passaporteDica: 'Número de pasaporte.', telefone: 'Teléfono', telPais: 'Código de país', numero: 'Número con código de área', email: 'E-mail', email2: 'Confirme el e-mail', instagram: 'Instagram', opcional: 'opcional',
     nascimento: 'Fecha de nacimiento', endereco: 'Dirección', rua: 'Calle y número', complemento: 'Complemento', cidade: 'Ciudad', estado: 'Estado / Provincia', cep: 'Código postal', pais: 'País', escolha: 'Elija',
     emTexto: 'Indique a alguien de confianza que no participará en el vuelo.', emNome: 'Nombre completo', emRelacao: 'Relación con usted', emRelacaoDica: 'Por ejemplo: madre, esposo, amiga.',
-    assinatura: 'Firma', assine: 'Firme con el dedo en el cuadro.', limpar: 'Borrar', foto: 'Foto', fotoDica: 'Tome una foto de su rostro.', abrirCamera: 'Abrir cámara', tirar: 'Tomar foto', outra: 'Tomar otra', trocar: 'Cambiar cámara', arquivo: 'Elegir una foto', semCamera: 'No se pudo abrir la cámara. Permita el acceso o elija una foto.',
+    assinatura: 'Firma', assine: 'Firme con el dedo en el cuadro.', limpar: 'Borrar', foto: 'Foto', fotoDica: 'Tome una foto de su rostro.', abrirCamera: 'Abrir cámara', tirar: 'Tomar foto', outra: 'Tomar otra', trocar: 'Cambiar cámara', semCamera: 'No se pudo abrir la cámara. Permita el uso de la cámara para este sitio en los ajustes del navegador y toque de nuevo.', fotoAntiga: 'Tome la foto ahora, con la cámara.', fotoGrande: 'No se pudo preparar la foto. Tome otra.',
     faltaCampo: 'Complete este campo.', emailInvalido: 'Revise el e-mail.', emailDiferente: 'Los e-mails no coinciden.', telInvalido: 'Revise el teléfono.', dataInvalida: 'Revise la fecha.', faltaAssinatura: 'Firme para continuar.', faltaFoto: 'Tome una foto para continuar.', erro: 'No se pudo enviar. Sus datos siguen aquí: intente de nuevo.', erroCampo: 'Revise este campo.', termos: 'Términos y Condiciones',
     termo: ['Declaro que voy a participar en un vuelo en helicóptero, promovido por Vertical Rio Serviços de Turismo LTDA, CNPJ 48.329.091/0001-30, y operado por un Operador Aéreo certificado por la ANAC, por mi propia voluntad, y que estoy física y clínicamente apto(a) para el vuelo.', 'Declaro que he leído y acepto los términos y condiciones de prestación de servicios disponibles en {link}.', 'Declaro que, según los Términos y Condiciones, soy consciente de que, independientemente de la ruta contratada, ciertos puntos pueden tener limitaciones de visibilidad y restricciones de vuelo por razones operativas.', 'Declaro que participaré en la instrucción de seguridad antes de la actividad y que aclararé todas mis dudas sobre ella, sobre los procedimientos normales y sobre los procedimientos de emergencia.', 'Autorizo a Vertical Rio a utilizar las imágenes cedidas y/o compartidas, así como mi nombre e imagen personal, en redes sociales y/u otros medios, con o sin fines de lucro, sin notificación previa y con uso irrestricto, sin remuneración por colaboración y/o participación personal. El uso de las imágenes, producciones audiovisuales y nombre debe ocurrir solo dentro de los límites aquí establecidos, siempre que no se distorsione su finalidad.'],
   },
 };
 const PAISES = 'AF AL DZ AD AO AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR BN BG BF BI KH CM CA CV KY CF TD CL CN CO KM CG CD CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JE JO KZ KE KI KP KR XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VE VN YE ZM ZW'.split(' ');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * Imagem em texto, garantidamente menor que `max`. O Safari pode gerar arquivos várias vezes maiores para a mesma
+ * qualidade (aconteceu em 23/12/2026 e o servidor recusava a foto): confere o resultado e reduz até caber.
+ */
+export function imagemAte(fonte, w, h, max, { tipo = 'image/jpeg', lados = [720, 600, 480, 360, 260] } = {}) {
+  for (const lado of lados) {
+    const k = Math.min(1, lado / Math.max(w, h)), c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+    c.getContext('2d').drawImage(fonte, 0, 0, c.width, c.height);
+    for (const q of tipo === 'image/jpeg' ? [0.8, 0.6] : [undefined]) { const u = c.toDataURL(tipo, q); if (u.startsWith(`data:${tipo};base64,`) && u.length <= max) return u; }
+  }
+  return '';
+}
 
 /**
  * Monta o formulário em `el`.
@@ -70,7 +83,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
       <div class="f-assinar f-foto-grade">
         <div class="f-bloco f-assinatura"><strong>${x.assinatura}</strong><small>${x.assine}</small><canvas width="900" height="330" aria-label="${x.assinatura}"></canvas><button type="button" class="f-sec f-limpar">${x.limpar}</button><em class="f-erro" hidden></em></div>
         <div class="f-bloco f-foto"><strong>${x.foto}</strong><small>${x.fotoDica}</small><div class="f-quadro"><video playsinline muted autoplay hidden></video><img alt="${x.foto}" hidden></div>
-          <div class="f-botoes"><button type="button" class="f-sec f-camera">${x.abrirCamera}</button><button type="button" class="f-sec f-trocar" hidden>${x.trocar}</button><label class="f-sec f-arquivo">${x.arquivo}<input type="file" accept="image/*" capture="user"></label></div><em class="f-erro" hidden></em></div>
+          <div class="f-botoes"><button type="button" class="f-sec f-camera">${x.abrirCamera}</button><button type="button" class="f-sec f-trocar" hidden>${x.trocar}</button><label class="f-sec f-arquivo" hidden>${x.tirar}<input type="file" accept="image/*" capture="user"></label></div><em class="f-erro" hidden></em></div>
       </div>
     </section>
     <p class="f-geral" role="alert" hidden></p>
@@ -118,8 +131,8 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
   const video = $('video'), img = $('.f-quadro img');
   function desligar() { stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; video.hidden = true; $('.f-trocar').hidden = true; $('.f-camera').textContent = foto ? x.outra : x.abrirCamera; }
   function guardarFoto(fonte, w, h) {
-    const k = Math.min(1, 720 / Math.max(w, h)), c = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
-    c.getContext('2d').drawImage(fonte, 0, 0, c.width, c.height); foto = c.toDataURL('image/jpeg', 0.8); img.src = foto; img.hidden = false; marcar('foto', ''); desligar();
+    const nova = imagemAte(fonte, w, h, 300_000); if (!nova) return marcar('foto', x.fotoGrande);
+    foto = nova; img.src = foto; img.hidden = false; marcar('foto', ''); desligar();
   }
   async function ligar() {
     desligar();
@@ -136,11 +149,12 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
       $('.f-camera').textContent = x.tirar; $('.f-trocar').hidden = cameras.length < 2; marcar('foto', '');
     } catch { marcar('foto', x.semCamera); if (foto) img.hidden = false; }
   }
-  // pelo Wi-Fi local (http) o navegador não abre a câmera dentro da página: usa a câmera do próprio celular
-  if (!navigator.mediaDevices?.getUserMedia) { $('.f-camera').hidden = true; $('.f-arquivo').firstChild.textContent = x.tirar; }
+  // A foto é sempre tirada na hora, nunca do álbum. Só onde o navegador não abre a câmera dentro da página
+  // (Wi-Fi local em http ou navegador embutido) usa o aplicativo de câmera do celular.
+  if (!navigator.mediaDevices?.getUserMedia) { $('.f-camera').hidden = true; $('.f-arquivo').hidden = false; }
   $('.f-camera').onclick = () => (stream ? video.videoWidth && guardarFoto(video, video.videoWidth, video.videoHeight) : ligar());
   $('.f-trocar').onclick = () => { qual = (qual + 1) % cameras.length; ligar(); };
-  $('.f-arquivo input').onchange = async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; try { const b = await createImageBitmap(a); guardarFoto(b, b.width, b.height); } catch { marcar('foto', x.semCamera); } };
+  $('.f-arquivo input').onchange = async (e) => { const a = e.target.files[0]; e.target.value = ''; if (!a) return; if (Date.now() - a.lastModified > 5 * 60_000) return marcar('foto', x.fotoAntiga); try { const b = await createImageBitmap(a); guardarFoto(b, b.width, b.height); } catch { marcar('foto', x.semCamera); } };
 
   form.addEventListener('input', (e) => { const n = e.target.name; if (n && $(`.f-${n}`)?.classList.contains('ruim')) marcar(n, ''); });
   if (aoPular) $('.f-pular').onclick = () => aoPular();
@@ -151,7 +165,7 @@ export function montarFormulario(el, { idioma = 'pt', pax = {}, titulo = '', env
     if (!conferir(passo)) return;
     if (passo < 2) { aoAvancar?.({ primeiroNome: v('primeiroNome'), sobrenome: v('sobrenome') }); return mostrar(passo + 1); }
     const b = $('.f-principal'); b.disabled = true; b.textContent = x.enviando; $('.f-geral').hidden = true;
-    const dados = { assinatura: cv.toDataURL('image/png'), foto };
+    const dados = { assinatura: imagemAte(cv, cv.width, cv.height, 180_000, { tipo: 'image/png', lados: [900, 700, 500, 350] }), foto };
     for (const c of form.elements) if (c.name && c.name !== 'email2') dados[c.name] = c.value.trim();
     try { await enviar(dados); } catch (err) {
       if (!aberto) return;

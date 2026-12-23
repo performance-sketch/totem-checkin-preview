@@ -25,3 +25,4 @@
 @media (max-width: 620px) { .f-form { padding: 10px 16px 32px; gap: 16px; } .f-form h2 { font-size: 24px; } .f-termo { max-height: 45vh; padding: 2px 14px; } .f-botoes, .f-botoes > *, .f-limpar { width: 100%; justify-content: center; } .f-dupla, .f-tripla, .f-foto-grade { grid-template-columns: 1fr; } .f-form fieldset.f-tel { grid-template-columns: minmax(0, 134px) minmax(0, 1fr); } }
 @media (max-width: 380px) { .f-form fieldset.f-tel { grid-template-columns: 1fr; } }
 .f-sec[hidden] { display: none; }
+.f-arquivo[hidden], .f-camera[hidden], .f-trocar[hidden] { display: none; }

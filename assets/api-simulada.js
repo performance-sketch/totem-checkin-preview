@@ -273,7 +273,10 @@
     if (!m || Number.isNaN(dia.getTime()) || dia.toISOString().slice(0, 10) !== d.nascimento || dia > agora || Number(m[1]) < 1900) falha("nascimento");
     for (const [campo2, re, max] of [["assinatura", /^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 2e5], ["foto", /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, 4e5]]) {
       const v = String(bruto?.[campo2] ?? "");
-      if (v.length < 200 || v.length > max || !re.test(v)) falha(campo2);
+      if (v.length < 200 || v.length > max || !re.test(v)) {
+        console.warn(`[formul\xE1rio] ${campo2} recusada: ${v.length} caracteres, limite ${max}, come\xE7o "${v.slice(0, 22)}"`);
+        falha(campo2);
+      }
       d[campo2] = v;
     }
     return d;
