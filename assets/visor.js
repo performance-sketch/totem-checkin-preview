@@ -13,7 +13,7 @@ export const VISOR_PADRAO = {
   visorCantos: null,                // [[x,y] ×4], de 0 a 1 no quadro: sup. esq., sup. dir., inf. dir., inf. esq.
 };
 
-const CONTRASTE_MIN = 18;           // de 0 a 255; abaixo disso o visor está apagado ou fora de quadro
+const CONTRASTE_MIN = 8;            // de 0 a 255; abaixo disso o visor está apagado (no escuro, os traços mal se destacam)
 const LIGADO = 0.6, DESLIGADO = 0.38; // fração do contraste de referência; entre os dois = dúvida
 
 // segmentos na ordem a b c d e f g

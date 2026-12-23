@@ -4,9 +4,9 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231358';
-import { localizar, leituraSegura } from './localizador.js?v=202612231358';
-import { Posicoes } from './posicoes.js?v=202612231358';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231411';
+import { localizar, leituraSegura } from './localizador.js?v=202612231411';
+import { Posicoes } from './posicoes.js?v=202612231411';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
@@ -189,6 +189,15 @@ export class Balanca extends EventTarget {
         const l = lerVisor(paraCinza(img, canal), rel, { ...op, visorCor: cor });
         if (!leitura || l.kg != null) leitura = l;
         if (l.kg != null) { preferido = canal; break; }
+      }
+      if (!marcado && leitura.kg == null) { // a câmera mexeu ou o encaixe não serve para este número: acha de novo ali mesmo
+        const k = Math.min(1, 560 / a.w), lista = olhares(this.cfg.visorCor), { canal, cor } = lista[corBusca++ % lista.length];
+        const perto = localizar(paraCinza(pinta(a, Math.round(a.w * k), Math.round(a.h * k)), canal), { ...this.cfg, visorCor: cor, limiteMs: 90 });
+        pinta(a); // devolve o recorte que aparece na tela
+        if (perto) {
+          this.auto = { cantos: perto.cantos.map(([x, y]) => [(x / k + a.x) / W, (y / k + a.y) / H]), visorEspaco: perto.visorEspaco }; preferido = canal; seguidas = 0;
+          leitura = { ...perto.leitura, pontos: perto.leitura.pontos.map(({ p, estado }) => ({ p: p.map((v) => v / k), estado })) };
+        }
       }
       if (leitura.kg >= 1 && !vaziasVisiveis(img, leitura)) leitura = { ...leitura, kg: null, motivo: 'reflexo' };
       const aceso = visorAzul(img);
