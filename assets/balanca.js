@@ -4,9 +4,9 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231456';
-import { localizar, leituraSegura } from './localizador.js?v=202612231456';
-import { Posicoes } from './posicoes.js?v=202612231456';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231505';
+import { localizar, leituraSegura } from './localizador.js?v=202612231505';
+import { Posicoes } from './posicoes.js?v=202612231505';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
@@ -64,7 +64,7 @@ export class Balanca extends EventTarget {
   parar() {
     this._ativo = false;
     clearInterval(this._timer); clearInterval(this._pedido); clearInterval(this._simulando); this._simulando = null;
-    this.stream?.getTracks().forEach((x) => x.stop()); this.stream = null;
+    this.stream?.getTracks().forEach((x) => x.stop()); this.stream = null; this.video?.remove();
     try { this._ws?.close(); } catch {}
     try { this._leitor?.cancel(); } catch {}
   }
@@ -131,7 +131,7 @@ export class Balanca extends EventTarget {
     let stream;
     try {
       const tam = { width: { ideal: 1280 }, height: { ideal: 720 } };
-      stream = await navigator.mediaDevices.getUserMedia({ video: this.cfg.cameraId ? { deviceId: { exact: this.cfg.cameraId }, ...tam } : tam, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: this.cfg.cameraId ? { deviceId: { exact: this.cfg.cameraId }, ...tam } : this.cfg.cameraTraseira ? { facingMode: { ideal: 'environment' }, ...tam } : tam, audio: false });
     } catch (e) {
       if (this._ativo) { this._status('erro', `Câmera da balança indisponível (${e.name})`); this._tentarDeNovo(); }
       return;
@@ -140,13 +140,16 @@ export class Balanca extends EventTarget {
     this.stream = stream; this.video = null;
     stream.getVideoTracks()[0].onended = () => { if (this._ativo) { this._status('erro', 'Câmera da balança desconectada'); this._tentarDeNovo(); } };
     const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
+    // o iPhone pode congelar vídeo fora da página: fica nela, num pontinho que não se vê
+    video.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none';
+    document.body.append(video);
     await video.play().catch(() => {});
-    if (!this._ativo) return;
+    if (!this._ativo) return video.remove();
     this.video = video;
     this._status('ok');
     const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
     const rep = new Repeticao(2);
-    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null, vez = 0, seguidas = 0;
+    let mudouEm = Date.now(), ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null, vez = 0, seguidas = 0;
     const pinta = (a, w = a.w, h = a.h) => { tela.width = w; tela.height = h; c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, w, h); return c.getImageData(0, 0, w, h); };
     // testa as posições guardadas, algumas por quadro (a mais recente sempre)
     const conhecida = (W, H) => {
@@ -163,10 +166,10 @@ export class Balanca extends EventTarget {
     };
     this._timer = setInterval(() => {
       const W = video.videoWidth, H = video.videoHeight, marcado = cantosValidos(this.cfg.visorCantos);
-      if (!W) return;
-      // imagem congelada (cabo, driver) não pode repetir o peso do passageiro anterior
-      if (video.currentTime === ultimoQuadro) { rep.limpar(); return; }
-      ultimoQuadro = video.currentTime;
+      // imagem congelada (cabo, driver, outro uso da câmera) não pode repetir o peso do passageiro anterior; parada há 3 s, religa
+      if (document.hidden) mudouEm = Date.now();
+      if (!W || video.currentTime === ultimoQuadro) { rep.limpar(); if (Date.now() - mudouEm > 3000) this.iniciar(); return; }
+      ultimoQuadro = video.currentTime; mudouEm = Date.now();
       if (!marcado && !this.auto) { // procura os números na área grande
         rep.limpar();
         this.auto = conhecida(W, H); falhas = 0; seguidas = 0;

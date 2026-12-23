@@ -5,13 +5,13 @@
 // (3) cada pessoa tira uma selfie (aparece só para a equipe) e sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (a câmera da balança não grava nada); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231456';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231456';
-import { cantosValidos } from './visor.js?v=202612231456';
-import { montarFormulario } from './formulario.js?v=202612231456';
-import { USAR_RESERVAS } from './modo.js?v=202612231456';
-import { criarAndamento } from './andamento.js?v=202612231456';
-import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231456';
+import { TEXTOS } from './i18n.js?v=202612231505';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231505';
+import { cantosValidos } from './visor.js?v=202612231505';
+import { montarFormulario } from './formulario.js?v=202612231505';
+import { USAR_RESERVAS } from './modo.js?v=202612231505';
+import { criarAndamento } from './andamento.js?v=202612231505';
+import { abrirCameraSelfie, tirarFoto, umaCameraPorVez } from './selfie.js?v=202612231505';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -73,6 +73,7 @@ function ir(tela) {
   $$('.tela').forEach((s) => s.classList.toggle('ativa', s.dataset.tela === tela));
   telaAtual = tela;
   traduzir();
+  cameraDaBalanca(tela);
   if (aoEntrar[tela]) aoEntrar[tela]();
   avisarEquipe();
   reiniciarInatividade();
@@ -362,7 +363,7 @@ aoEntrar.form = () => {
       if (S !== sessao || telaAtual !== 'form') return; // voltou ao início enquanto enviava
       const n = d.reserva.passageiros[p.indice];
       p.primeiroNome = n.primeiroNome; p.sobrenome = n.sobrenome; p.nome = `${n.primeiroNome} ${n.sobrenome}`.trim();
-      p.formOk = true; p.foto = dados.foto; // já aparece na tela da selfie, para não ter de tirar duas vezes
+      p.formOk = true; p.foto = dados.foto; p.selfieOk = Boolean(dados.foto); // a foto do formulário é a selfie: segue direto para a balança
       proximoOuConcluir();
     },
   });
@@ -394,7 +395,7 @@ function proximoOuConcluir() {
 
 // ── 3a. selfie ──────────────────────────────────────────────────────────────
 // Fica na memória até o check-in e segue para a ficha da equipe. Sem reconhecimento facial.
-let selfieStream, timerSelfie, pausouBalanca = false;
+let selfieStream, timerSelfie;
 const naSelfie = (p) => telaAtual === 'selfie' && S.atual === p;
 function pintarSelfie(estado) { // 'abrindo' | 'pronta' | 'contando' | 'foto' | 'erro'
   const q = $('#selfie-quadro'); q.dataset.estado = estado;
@@ -414,7 +415,6 @@ async function ligarSelfie() {
   desligarSelfie(); pintarSelfie('abrindo');
   try {
     const faixa = cfg.modo === 'camera' ? balanca?.stream?.getVideoTracks()[0] : undefined;
-    if (faixa && umaCameraPorVez()) { balanca.parar(); pausouBalanca = true; }
     const s = await abrirCameraSelfie(cfg.selfieCameraId, faixa);
     if (!naSelfie(p) || selfieStream) return s.getTracks().forEach((x) => x.stop());
     selfieStream = s;
@@ -432,7 +432,6 @@ aoEntrar.selfie = () => {
 };
 aoSair.selfie = () => {
   desligarSelfie(); $('#selfie-foto').removeAttribute('src');
-  if (pausouBalanca) { pausouBalanca = false; iniciarBalanca(); }
 };
 $('#btn-selfie').addEventListener('click', () => {
   const p = S.atual, estado = $('#selfie-quadro').dataset.estado;
@@ -455,7 +454,13 @@ async function enviarSelfies(reserva, lista) {
   }
 }
 
-let balanca;
+let balanca, balancaLigada = false;
+/** Celular e tablet só abrem uma câmera por vez: neles a da balança liga na pesagem e solta a câmera para a foto. */
+function cameraDaBalanca(tela) {
+  const quer = cfg.modo !== 'camera' || !umaCameraPorVez() || tela === 'pesagem' || tela === 'config';
+  if (quer && !balancaLigada) iniciarBalanca();
+  else if (!quer && balancaLigada) { balancaLigada = false; balanca.parar(); balanca.status = 'desligada'; }
+}
 const estab = new Estabilizador();
 let precisaZerar = false, timerLimite, capturando = false;
 
@@ -465,7 +470,8 @@ const visorMarcado = () => cantosValidos(cfg.visorCantos);
 
 function iniciarBalanca(extra = {}) {
   balanca?.parar();
-  balanca = new Balanca({ ...cfg, ...extra });
+  balancaLigada = true;
+  balanca = new Balanca({ ...cfg, cameraTraseira: noCelular(), ...extra }); // no celular, a de trás aponta para o visor
   balanca.addEventListener('quadro', (e) => aoVerVisor(e.detail));
   balanca.addEventListener('subiu', (e) => { // o visor ficou azul: alguém subiu
     if (telaAtual !== 'pesagem' || !capturando || precisaZerar) return;
@@ -837,5 +843,4 @@ document.addEventListener('contextmenu', (e) => e.preventDefault()); // quiosque
 traduzir();
 rede();
 ir('inicio');
-iniciarBalanca();
 carregarServidor();
