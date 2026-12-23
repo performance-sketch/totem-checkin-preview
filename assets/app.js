@@ -4,9 +4,9 @@
 // (3) cada pessoa sobe na balança: a câmera apontada para o visor lê os números e, quando o peso estabiliza,
 // passa para a próxima (o rosto não é filmado nem fotografado); (4) com todos pesados, conclui o check-in e imprime uma pulseira por pessoa.
 // O termo de responsabilidade é feito no celular; quem chega sem ele fica com "termo pendente".
-import { TEXTOS } from './i18n.js?v=202612231354';
-import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231354';
-import { cantosValidos } from './visor.js?v=202612231354';
+import { TEXTOS } from './i18n.js?v=202612231358';
+import { Balanca, Estabilizador, CFG_PADRAO, MODELOS, AREA_BUSCA } from './balanca.js?v=202612231358';
+import { cantosValidos } from './visor.js?v=202612231358';
 
 // ── configuração do aparelho (localStorage) ─────────────────────────────────
 const CFG_TOTEM = {
@@ -265,8 +265,12 @@ $$('#demo-qr button').forEach((b) => b.addEventListener('click', async () => {
 }));
 // cantinho escondido (segurar 3 s) → configuração, com PIN
 let toqueCanto;
-$('#canto-config').addEventListener('pointerdown', () => { toqueCanto = setTimeout(() => pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')), 3000); });
-['pointerup', 'pointerleave'].forEach((ev) => $('#canto-config').addEventListener(ev, () => clearTimeout(toqueCanto)));
+// logo: toque rápido volta à página inicial (hub); segurar 3 s abre a configuração
+let segurou = false;
+$('#canto-config').addEventListener('click', (e) => { if (segurou) e.preventDefault(); });
+$('#canto-config').addEventListener('contextmenu', (e) => e.preventDefault());
+$('#canto-config').addEventListener('pointerdown', () => { segurou = false; toqueCanto = setTimeout(() => { segurou = true; pedirPin(t('pinTitulo')).then((ok) => ok && ir('config')); }, 3000); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('#canto-config').addEventListener(ev, () => clearTimeout(toqueCanto)));
 
 // ── 2a. mais de uma reserva: a pessoa toca na dela ──────────────────────────
 aoEntrar.resultados = () => {
