@@ -1,7 +1,17 @@
 // Procura a fileira de dígitos do visor numa área grande da imagem, sem marcação prévia.
 // 1) separa os traços do fundo; 2) agrupa manchas de mesma altura lado a lado (os dígitos);
 // 3) calcula a posição das 5 casas e só aceita se o leitor (visor.js) conseguir ler sem dúvida nenhuma.
-import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231340';
+import { lerVisor, VISOR_PADRAO } from './visor.js?v=202612231349';
+
+/**
+ * Leitura que serve para confirmar uma posição: ponto decimal no lugar certo (senão o número pode estar deslocado) e
+ * todos os dígitos lidos; um centésimo encoberto por reflexo passa se o ponto estiver bem visível.
+ */
+export function leituraSegura(l) {
+  if (l.kg == null) return false;
+  if (!l.incerto) return !l.parcial && l.ponto >= 0.2;
+  return l.ponto >= 0.35 && l.texto.split('?').length === 2;
+}
 
 /** Manchas ligadas (retângulos) dos pontos que se destacam do fundo em volta. */
 function manchas(cinza, w, h, integral, { janela, corte, uniao, sinal }) {
@@ -93,7 +103,7 @@ export function localizar({ cinza, w, h }, opcoes = {}) {
       const medida = Math.max(...g.map((c) => c.larg));
       let melhor = null;
       // o último dígito pode estar grudado na borda escura do visor e não aparecer no grupo: tenta uma casa a mais
-      for (const [cima, baixo] of hipoteses) if (!(melhor?.leitura.nitidez > 0.5) && performance.now() < fim) for (const extra of g.length < n ? [0, 1] : [0]) for (const aj of [1, 1.03]) for (const folga of [0, 0.04]) for (const incl of [0, 0.06, 0.12, 0.18]) {
+      for (const [cima, baixo] of hipoteses) if (!(melhor?.nota > 0.5) && performance.now() < fim) for (const extra of g.length < n ? [0, 1] : [0]) for (const aj of [1, 1.03]) for (const folga of [0, 0.04]) for (const incl of [0, 0.06, 0.12, 0.18]) {
         const p = passo.a * aj, meio = (g.length - 1) / 2;
         const direita = passo.a * meio + passo.b + p * (g.length - 1 + extra - meio) + folga * alt;
         const desvio = (incl + cima.a) * alt; // itálico do visor + giro da câmera
@@ -106,11 +116,12 @@ export function localizar({ cinza, w, h }, opcoes = {}) {
           const cantos = [P(esq + sup, cima), P(dir + sup, cima), P(dir + inf, baixo), P(esq + inf, baixo)];
           const visorEspaco = (p / larg - 1) * 100;
           const leitura = lerVisor({ cinza, w, h }, cantos, { ...o, visorEspaco });
-          if (leitura.kg == null || leitura.parcial) continue;
+          if (!leituraSegura(leitura)) continue;
           // nenhum dígito encontrado pode ficar sem ser lido (ler mais do que o grupo achado é seguro)
           if (leitura.texto.trim().length < g.length + extra) continue;
-          if (leitura.ponto < 0.2) continue; // sem o ponto decimal no lugar certo, o número pode estar deslocado
-          if (!melhor || leitura.nitidez > melhor.leitura.nitidez) melhor = { cantos, visorEspaco, leitura };
+          if (leitura.incerto && visorEspaco > 70) continue; // casas estreitas demais leem só metade do dígito
+          const nota = leitura.nitidez - (leitura.incerto ? 1 : 0); // prefere todos os dígitos lidos
+          if (!melhor || nota > melhor.nota) melhor = { cantos, visorEspaco, leitura, nota };
         }
       }
       if (melhor) return melhor;

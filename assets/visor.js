@@ -106,9 +106,9 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
     vizinhos.push([]);
     for (const y of [0.19, 0.27, 0.35, 0.65, 0.73, 0.81]) for (const x of [0.37, 0.63, -esp / 2, 1 + esp / 2]) {
       if ((d === 0 && x < 0) || (d === n - 1 && x > 1)) continue; // fora da marcação: pode ser a moldura
-      vizinhos[d].push(px(d, x, y));
+      vizinhos[d].push({ f: px(d, x, y), cima: y < 0.5 });
     }
-    for (const y of [0.2, 0.39, 0.61, 0.8]) for (const x of [0.42, 0.5, 0.58]) vizinhos[d].push(px(d, x, y));
+    for (const y of [0.2, 0.39, 0.61, 0.8]) for (const x of [0.42, 0.5, 0.58]) vizinhos[d].push({ f: px(d, x, y), cima: y < 0.5 });
   }
   const pontos = (estado) => contrastes.flatMap((c, d) => SEGMENTOS.map((s, i) => ({ p: proj((d * (1 + esp) + s.x) / largura, s.y), estado: estado(c[i]) })));
   const nada = (motivo, texto = '', est = () => 'duvida') => ({ kg: null, texto, motivo, pontos: pontos(est) });
@@ -127,8 +127,14 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
   // fundo muito diferente do resto = reflexo ou alguma coisa na frente
   // (o desfoque espalha um pouco a cor do traço: a tolerância é maior nesse sentido)
   // (por dígito: a iluminação pode variar aos poucos de um lado para o outro do visor)
-  const locais = fundos.map((f, d) => [...f, ...vizinhos[d]]), gerais = locais.map(mediana), geral = mediana(gerais);
-  if (locais.some((l, d) => l.some((f) => { const k = sinal * (f - gerais[d]) / ref; return k > 0.58 || k < -0.42; }))) return nada('reflexo', '', estado);
+  // Casa vazia à esquerda: todo dígito acende a, b ou f (metade de cima). Se os três estão visíveis e apagados, não há
+  // dígito ali, e um reflexo claro na metade de baixo não atrapalha. Nas decimais, que não contam, reflexo também não impede.
+  const inteiras = n - casas, semTraco = (s) => s.media <= DESLIGADO * ref && s.max <= 0.5 * ref;
+  let vazias = 0;
+  while (vazias < inteiras - 1 && contrastes[vazias].every((s, i) => ([0, 1, 5].includes(i) ? estado(s) === 'desligado' : semTraco(s)))) vazias++;
+  const locais = fundos.map((f, d) => [{ f: f[0], cima: true }, { f: f[1] }, ...vizinhos[d]]);
+  const gerais = locais.map((l, d) => mediana(l.filter((p) => d >= vazias || p.cima).map((p) => p.f))).slice(0, inteiras), geral = mediana(gerais);
+  if (gerais.some((g, d) => locais[d].some((p) => { const k = sinal * (p.f - g) / ref; return k > 0.58 || (k < -0.42 && (d >= vazias || p.cima)); }))) return nada('reflexo', '', estado);
   if (gerais.some((g, d) => Math.abs(g - geral) > ref || (d && Math.abs(g - gerais[d - 1]) > 0.7 * ref))) return nada('reflexo', '', estado);
 
   // ponto decimal: em qual vão entre dígitos há uma marca embaixo
@@ -144,7 +150,8 @@ export function lerVisor({ cinza, w, h }, cantos, opcoes = {}) {
   if (ponto < -0.4) return nada('duvida', '', estado); // número deslocado
 
   let texto = '';
-  for (const c of contrastes) {
+  for (const [d, c] of contrastes.entries()) {
+    if (d < vazias) { texto += ' '; continue; }
     const e = c.map(estado);
     const ch = e.includes('duvida') ? undefined : PADROES[e.map((x) => (x === 'ligado' ? 1 : 0)).join('')];
     texto += ch ?? '?';
@@ -203,12 +210,12 @@ export const olhares = (cor) => [{ canal: 'verde', cor: 'escuro' }, { canal: 've
 
 /**
  * Casas vazias à esquerda precisam estar visíveis: com o canal vermelho estourado por um reflexo, um "1" ali
- * sumiria e 176 seria lido como 76. Confere onde ficariam os traços do 1.
+ * sumiria e 176 seria lido como 76. Confere onde ficaria o traço de cima do 1.
  */
 export function vaziasVisiveis({ data, width: w }, leitura) {
   const vazias = leitura.texto.length - leitura.texto.trimStart().length;
-  for (let d = 0; d < vazias; d++) for (const i of [1, 2]) {
-    const [x, y] = leitura.pontos[d * 7 + i].p;
+  for (let d = 0; d < vazias; d++) {
+    const [x, y] = leitura.pontos[d * 7 + 1].p;
     if (data[(Math.round(y) * w + Math.round(x)) * 4] >= 248) return false;
   }
   return true;

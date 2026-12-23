@@ -4,8 +4,9 @@
 //  ponte     → WebSocket local (ws://localhost:8765) servido por ponte-balanca/ponte.mjs.
 //  simulador → leituras falsas, para testar o fluxo sem hardware.
 // Eventos: 'leitura' {kg, estavelBalanca}, 'status' {status, detalhe} e, no modo câmera, 'quadro' {leitura, recorte, tela}.
-import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231340';
-import { localizar } from './localizador.js?v=202612231340';
+import { VISOR_PADRAO, lerVisor, cantosValidos, Repeticao, recorte, paraCinza, olhares, visorAzul, vaziasVisiveis } from './visor.js?v=202612231349';
+import { localizar, leituraSegura } from './localizador.js?v=202612231349';
+import { Posicoes } from './posicoes.js?v=202612231349';
 
 /** Área da imagem onde o totem procura os números (x0, y0, x1, y1, de 0 a 1). */
 export const AREA_BUSCA = [0.04, 0.06, 0.96, 0.94];
@@ -44,7 +45,7 @@ export function interpretarLinha(linha, cfg = CFG_PADRAO) {
 }
 
 export class Balanca extends EventTarget {
-  constructor(cfg) { super(); this.cfg = { ...CFG_PADRAO, ...cfg }; this.status = 'parada'; this.ultima = null; }
+  constructor(cfg) { super(); this.posicoes = new Posicoes(); this.cfg = { ...CFG_PADRAO, ...cfg }; this.status = 'parada'; this.ultima = null; }
 
   _status(status, detalhe = '') { this.status = status; this.dispatchEvent(new CustomEvent('status', { detail: { status, detalhe } })); }
   _leitura(l) { if (!l) return; this.ultima = { ...l, em: Date.now() }; this.dispatchEvent(new CustomEvent('leitura', { detail: this.ultima })); }
@@ -145,8 +146,21 @@ export class Balanca extends EventTarget {
     this._status('ok');
     const tela = document.createElement('canvas'), c = tela.getContext('2d', { willReadFrequently: true });
     const rep = new Repeticao(2);
-    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null;
+    let ultimoQuadro = -1, falhas = 0, proximaBusca = 0, preferido = 'verde', corBusca = 0, azul = null, vez = 0, seguidas = 0;
     const pinta = (a, w = a.w, h = a.h) => { tela.width = w; tela.height = h; c.drawImage(video, a.x, a.y, a.w, a.h, 0, 0, w, h); return c.getImageData(0, 0, w, h); };
+    // testa as posições guardadas, algumas por quadro (a mais recente sempre)
+    const conhecida = (W, H) => {
+      const todas = this.posicoes.lista(), lote = todas.slice(0, 1);
+      for (let i = 0; i < Math.min(4, todas.length - 1); i++) lote.push(todas[1 + vez++ % (todas.length - 1)]);
+      for (const p of lote) {
+        const a = recorte(p.cantos, W, H), img = pinta(a), rel = p.cantos.map(([x, y]) => [x * W - a.x, y * H - a.y]);
+        for (const { canal, cor } of olhares(this.cfg.visorCor)) {
+          const l = lerVisor(paraCinza(img, canal), rel, { ...this.cfg, visorEspaco: p.visorEspaco, visorCor: cor });
+          if (leituraSegura(l) && vaziasVisiveis(img, l)) { preferido = canal; return { cantos: p.cantos, visorEspaco: p.visorEspaco }; }
+        }
+      }
+      return null;
+    };
     this._timer = setInterval(() => {
       const W = video.videoWidth, H = video.videoHeight, marcado = cantosValidos(this.cfg.visorCantos);
       if (!W) return;
@@ -155,8 +169,9 @@ export class Balanca extends EventTarget {
       ultimoQuadro = video.currentTime;
       if (!marcado && !this.auto) { // procura os números na área grande
         rep.limpar();
+        this.auto = conhecida(W, H); falhas = 0; seguidas = 0;
         const agora = performance.now();
-        if (agora >= proximaBusca) {
+        if (!this.auto && agora >= proximaBusca) {
           const a = { x: AREA_BUSCA[0] * W, y: AREA_BUSCA[1] * H, w: (AREA_BUSCA[2] - AREA_BUSCA[0]) * W, h: (AREA_BUSCA[3] - AREA_BUSCA[1]) * H };
           const k = Math.min(1, 640 / a.w), lista = olhares(this.cfg.visorCor), { canal, cor } = lista[corBusca++ % lista.length];
           const achado = localizar(paraCinza(pinta(a, Math.round(a.w * k), Math.round(a.h * k)), canal), { ...this.cfg, visorCor: cor, limiteMs: 220 });
@@ -180,6 +195,8 @@ export class Balanca extends EventTarget {
       const acendeu = azul === false && aceso; // só a mudança conta: a luz fica 15 s acesa depois que a pessoa desce
       azul = aceso;
       falhas = leitura.kg == null ? falhas + 1 : 0;
+      seguidas = leitura.kg == null ? 0 : seguidas + 1;
+      if (!marcado && seguidas === 8) this.posicoes.guardar(this.auto); // ~1 s lendo sem falha: posição boa, fica para sempre
       if (!marcado && falhas > 20) { this.auto = null; falhas = 0; } // ~2,5 s sem ler: câmera ou balança saiu do lugar
       this.dispatchEvent(new CustomEvent('quadro', { detail: { leitura, azul, tela, W, H } }));
       if (acendeu && !this._simulando) this.dispatchEvent(new CustomEvent('subiu', { detail: { em: Date.now() } }));
